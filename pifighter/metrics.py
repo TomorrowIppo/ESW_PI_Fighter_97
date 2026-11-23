@@ -22,8 +22,9 @@ except Exception:
 
 
 class FpsCounter:
-    def __init__(self, window=0.5, enabled=True, pos=(4, 226)):
+    def __init__(self, window=0.5, enabled=True, pos=(4, 226), label="FPS "):
         self.window = window
+        self.label = label
         self.enabled = enabled
         self.pos = pos
         self._times = deque()
@@ -47,8 +48,9 @@ class FpsCounter:
         if not self.enabled:
             return
         x, y = self.pos
-        text = "FPS %4.1f" % self.fps
-        d.rectangle((x - 2, y - 1, x + 58, y + 13), fill=(0, 0, 0))
+        text = "%s%4.1f" % (self.label, self.fps)
+        w = int(d.textlength(text, font=_FONT)) if hasattr(d, "textlength") else 58
+        d.rectangle((x - 2, y - 1, x + w + 2, y + 13), fill=(0, 0, 0))
         d.text((x, y), text, font=_FONT, fill=(0, 255, 0))
 
 
