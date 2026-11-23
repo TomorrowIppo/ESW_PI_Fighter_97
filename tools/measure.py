@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""최적화 단계별 FPS 측정 (WBS 1.4)
+
+표준 테스트 장면(pifighter/bench_scene.py)을 60Hz 고정 틱 루프로 같은 시간 동안 돌리면서
+프레임마다 합성·변환·전송 시간과 FPS를 기록한다. 최적화를 하나 적용할 때마다
+--stage 이름만 바꿔 같은 조건으로 다시 돌리면 된다.
+
+    python3 tools/measure.py --stage numpy_full              # 기본 10초, SPI 64MHz
+    python3 tools/measure.py --stage numpy_full --baud 24    # 클럭만 바꿔 비교
+    python3 tools/measure.py --stage numpy_full --no-overlay # 화면 FPS 표시 끄기
+
+결과
+- bench/results/frames/<날짜>_<stage>.csv : 프레임별 기록
+- bench/results/summary.csv               : 단계별 요약 한 줄씩 누적
+
+측정 중 조이스틱 가운데 버튼을 누르면 화면 FPS 표시를 켜고 끌 수 있다.
+"""
+import argparse
+import datetime
+import os
+import sys
+import time
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+sys.path.insert(0, ROOT)
+
+from pifighter.bench_scene import TestScene  # noqa: E402
+from pifighter.display import Display  # noqa: E402
+from pifighter.engine import FixedTickLoop  # noqa: E402
+from pifighter.metrics import FpsCounter, FrameLogger  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--stage", default="numpy_full")
+    ap.add_argument("--secs", type=float, default=10.0)
+    ap.add_argument("--baud", type=int, default=64, help="SPI MHz")
+    ap.add_argument("--no-overlay", action="store_true", help="화면 FPS 표시 끄기")
+    ap.add_argument("--no-input", action="store_true", help="버튼 읽지 않기")
+    ap.add_argument("--headless", action="store_true", help="본넷 없이 (전송 생략)")
+    ap.add_argument("--out", default=os.path.join(ROOT, "bench", "results"))
+    a = ap.parse_args()
+
+    sc = TestScene()
+    sc.fps_text = ""
+    fps = FpsCounter(enabled=not a.no_overlay)
+    sc.comp.add("ui", fps.draw)
+    log = FrameLogger(a.stage, meta={"date": datetime.date.today().isoformat(),
+                                     "spi_mhz": a.baud})
+
+    reader = None
+    if not (a.no_input or a.headless):
+        try:
+            from pifighter.input import CENTER, InputReader
+            reader = InputReader()
+        except Exception as e:  # 본넷 없이 PC에서 돌릴 때
+            print("입력 없이 측정 (%s)" % e)
+
+    def tick(n):
+        if reader is not None and reader.poll().pressed_any(CENTER):
+            fps.toggle()
+        sc.tick(n)
+
+    with Display(baudrate=a.baud * 1_000_000, headless=a.headless) as disp:
+        def render(snap, n):
+            t0 = time.perf_counter()
+            img = sc.comp.compose(snap)
+            disp.show(img)
+            render_ms = (time.perf_counter() - t0) * 1000.0
+            log.log(n, sc.comp.compose_ms, disp.convert_ms, disp.send_ms, render_ms,
+                    fps.frame())
+
+        print("[%s] SPI %dMHz, %.0f초 측정 중..." % (a.stage, a.baud, a.secs), flush=True)
+        loop = FixedTickLoop(tick, render, sc.snapshot)
+        ls = loop.run(duration=a.secs).summary()
+    if reader is not None:
+        reader.close()
+
+    stamp = datetime.datetime.now().strftime("%Y-%m-%d_%H%M")
+    frames_path = log.save(os.path.join(a.out, "frames", "%s_%s.csv" % (stamp, a.stage)))
+    row = log.append_summary(os.path.join(a.out, "summary.csv"),
+                             {"tick_hz": ls["tick_hz"], "tick_late_p99_ms": ls["tick_late_p99_ms"],
+                              "skipped_ticks": ls["skipped_ticks"]})
+    print("  화면 평균 %.1fFPS (최저 %.1f) | 합성 %.2f 변환 %.2f 전송 %.2fms | 로직 %.2f틱/초, 지연 p99 %.2fms"
+          % (row["fps_avg"], row["fps_min"], row["compose_ms"], row["convert_ms"], row["send_ms"],
+             row["tick_hz"], row["tick_late_p99_ms"]))
+    print("  프레임 기록 :", os.path.relpath(frames_path, ROOT))
+    print("  요약 누적   :", os.path.relpath(os.path.join(a.out, "summary.csv"), ROOT))
+
+
+if __name__ == "__main__":
+    main()
