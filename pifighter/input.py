@@ -142,3 +142,27 @@ class InputReader:
 
     def close(self):
         self.backend.close()
+
+
+class HoldDetector:
+    """버튼 조합을 일정 틱 이상 누르고 있는지 감지 (테스트 도구 종료 등).
+
+    잠깐 떨어지는 순간(grace 틱 이하)은 무시하고 누적한다. 조이스틱처럼
+    접점이 흔들리는 입력도 안정적으로 잡기 위함."""
+
+    def __init__(self, buttons=(A, B), ticks=120, grace=6):
+        self.buttons = tuple(buttons)
+        self.ticks = ticks
+        self.grace = grace
+        self.count = 0
+        self.gap = 0
+
+    def update(self, state):
+        if all(state.is_held(b) for b in self.buttons):
+            self.count += 1
+            self.gap = 0
+        else:
+            self.gap += 1
+            if self.gap > self.grace:
+                self.count = 0
+        return self.count >= self.ticks

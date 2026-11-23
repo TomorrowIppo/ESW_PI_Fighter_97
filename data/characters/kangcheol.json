@@ -1,0 +1,22 @@
+{
+  "name": "납땜왕 강철",
+  "id": "kangcheol",
+  "type": "power",
+  "hp": 1000,
+  "walk_forward": 1.6,
+  "walk_back": 1.2,
+  "jump_vy": 6.0,
+  "jump_vx": 1.8,
+  "gravity": 0.32,
+  "width": 28,
+  "height": 64,
+  "crouch_height": 40,
+  "down_ticks": 50,
+  "wakeup_ticks": 20,
+  "moves": {
+    "punch":        {"startup": 5, "active": 3, "recovery": 10},
+    "kick":         {"startup": 7, "active": 3, "recovery": 14},
+    "crouch_punch": {"startup": 5, "active": 3, "recovery": 9},
+    "crouch_kick":  {"startup": 8, "active": 3, "recovery": 15}
+  }
+}
