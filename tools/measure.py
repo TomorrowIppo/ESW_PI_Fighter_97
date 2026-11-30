@@ -45,10 +45,13 @@ def main():
     ap.add_argument("--headless", action="store_true", help="본넷 없이 (전송 생략)")
     ap.add_argument("--dirty", action="store_true", help="부분 갱신 (WBS 1.5)")
     ap.add_argument("--merge", action="store_true", help="부분 갱신 + 영역 합치기 (WBS 1.6)")
+    ap.add_argument("--sparks", type=int, default=0, help="흩어진 작은 이펙트 수 (영역이 많아지는 장면)")
+    ap.add_argument("--uncapped", action="store_true",
+                    help="60FPS 상한 없이 최대한 빨리 그리기 (상한 효과 비교용, 같은 틱을 여러 번 그림)")
     ap.add_argument("--out", default=os.path.join(ROOT, "bench", "results"))
     a = ap.parse_args()
 
-    sc = TestScene()
+    sc = TestScene(sparks=a.sparks)
     sc.fps_text = ""
     fps = FpsCounter(enabled=not a.no_overlay)
     sc.comp.add("ui", fps.draw)
@@ -89,7 +92,17 @@ def main():
 
         print("[%s] SPI %dMHz, %.0f초 측정 중..." % (a.stage, a.baud, a.secs), flush=True)
         loop = FixedTickLoop(tick, render, sc.snapshot)
-        ls = loop.run(duration=a.secs).summary()
+        if a.uncapped:
+            # 판정 틱은 그대로 60Hz, 렌더는 새 틱을 기다리지 않고 계속 그린다
+            import threading
+            th = threading.Thread(target=lambda: loop.run(duration=a.secs), daemon=True)
+            loop_render, loop.render_fn = render, (lambda snap, n: None)
+            th.start()
+            time.sleep(0.05)
+            while th.is_alive():
+                loop_render(sc.snapshot(), loop.stats.ticks)
+            th.join()
+        ls = loop.stats.summary() if a.uncapped else loop.run(duration=a.secs).summary()
     if reader is not None:
         reader.close()
 
