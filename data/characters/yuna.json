@@ -20,6 +20,8 @@
     "kick": {"startup": 5, "active": 3, "recovery": 11, "damage": 65, "hitstun": 17, "blockstun": 12, "box": [6, 20, 30, 12], "low": false, "push": 4.0},
     "crouch_punch": {"startup": 3, "active": 2, "recovery": 7, "damage": 35, "hitstun": 12, "blockstun": 9, "box": [6, 20, 22, 10], "low": false, "push": 2.5},
     "crouch_kick": {"startup": 6, "active": 3, "recovery": 12, "damage": 55, "hitstun": 16, "blockstun": 12, "box": [4, 0, 32, 10], "low": true, "push": 3.5, "knockdown": true},
-    "stack_overflow": {"startup": 8, "active": 12, "recovery": 20, "damage": 100, "hitstun": 22, "blockstun": 16, "box": [4, 18, 24, 30], "low": false, "push": 6.0, "command": "[4]6B", "dash": 5.0}
+    "stack_overflow": {"startup": 8, "active": 12, "recovery": 20, "damage": 100, "hitstun": 22, "blockstun": 16, "box": [4, 18, 24, 30], "low": false, "push": 6.0, "command": "[4]6B", "dash": 5.0},
+    "breakpoint": {"startup": 10, "active": 1, "recovery": 30, "damage": 50, "hitstun": 34, "blockstun": 12, "box": [0, 0, 0, 0], "push": 2.0, "command": "236B", "projectile": {"x": 16, "y": 32, "w": 12, "h": 12, "speed": 2.6, "ttl": 100, "freeze": true}},
+    "kernel_panic": {"startup": 5, "active": 18, "recovery": 30, "damage": 260, "hitstun": 0, "blockstun": 20, "box": [0, 10, 30, 44], "push": 8.0, "knockdown": true, "super": true, "invincible": 8, "dash": 6.5}
   }
 }

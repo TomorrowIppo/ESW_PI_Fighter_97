@@ -125,6 +125,9 @@ class Fighter:
         # 커맨드 기술은 JSON 에 적힌 순서대로 검사한다 (겹치는 커맨드는 앞에 둔 것이 우선)
         self.specials = [m for m in self.moves.values() if m.extra.get("command")]
         self.buffer = InputBuffer()
+        self.super_move = next((m for m in self.moves.values() if m.extra.get("super")), None)
+        self.projectile_alive = False   # 내 장풍이 화면에 있는지 (Match 가 매 틱 알려 줌)
+        self.pending_spawn = None       # 이번 틱에 만들 장풍 기술 (Match 가 가져감)
         self.max_hp = data["hp"]
         self.hp = self.max_hp
         self.gauge = 0
@@ -239,6 +242,8 @@ class Fighter:
             # 발생·지속·후딜레이 : 이동·점프·다른 공격 불가. 돌진기만 발생~지속 동안 앞으로 이동
             dash = self.move.extra.get("dash")
             self.vx = dash * self.facing if dash and self.t <= self.move.startup + self.move.active else 0.0
+            if "projectile" in self.move.extra and self.t == self.move.startup + 1:
+                self.pending_spawn = self.move          # 첫 지속 틱에 장풍 발사 (WBS 2.6)
         else:
             if st == ATTACK:
                 self.move = None
@@ -250,8 +255,16 @@ class Fighter:
         pressed_a = inp is not None and inp.pressed_any("A")
         pressed_b = inp is not None and inp.pressed_any("B")
         down = d in (1, 2, 3)
+        if (pressed_a or pressed_b) and self.super_move is not None and self.gauge >= GAUGE_MAX \
+                and inp.is_held("A") and inp.is_held("B"):
+            self.gauge = 0                                 # 초필살기 : 게이지 MAX + A+B (WBS 2.6)
+            self.start_attack(self.super_move.name)
+            self.events.append("super:" + self.super_move.name)
+            return
         if pressed_a or pressed_b:
             for mv in self.specials:                       # 커맨드 기술 먼저 (WBS 2.5)
+                if "projectile" in mv.extra and self.projectile_alive:
+                    continue                               # 장풍은 화면에 하나만
                 if self.buffer.match(mv.extra["command"], self.facing, inp.pressed):
                     if mv.extra["command"].startswith("["):
                         self.buffer.consume_charge()

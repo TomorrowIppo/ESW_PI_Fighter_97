@@ -51,6 +51,8 @@ def hitbox(f):
     if f.attack_phase != ACTIVE or f.move_hit:
         return None
     bx, by, bw, bh = f.move.box
+    if bw <= 0 or bh <= 0:
+        return None                    # 장풍 기술 등 몸에 판정이 없는 기술
     if f.facing > 0:
         x0 = f.x + bx
         x1 = x0 + bw
@@ -72,6 +74,24 @@ def can_block(defender, move):
     if move.low and not defender.crouching:
         return False
     return True
+
+
+def check_projectile(proj, defender):
+    """장풍 판정. 근접 공격과 같은 규칙(가드·카운터)을 쓰고, 맞힌 쪽은 장풍 주인."""
+    if not proj.alive or not overlap(proj.box(), hurtbox(defender)):
+        return None
+    owner, mv = proj.owner, proj.move
+    blocked = can_block(defender, mv)
+    counter = (not blocked) and defender.attack_phase == STARTUP
+    if blocked:
+        dmg = max(1, int(round(mv.damage * owner.data.get("guard_damage_ratio", 0.0))))
+    elif counter:
+        dmg = int(round(mv.damage * COUNTER_DAMAGE))
+    else:
+        dmg = mv.damage
+    return {"attacker": owner, "defender": defender, "move": mv, "projectile": proj,
+            "blocked": blocked, "counter": counter, "clash": False, "damage": dmg,
+            "hitstop": HITSTOP_BLOCK if blocked else (HITSTOP_COUNTER if counter else HITSTOP_HIT)}
 
 
 def check(attacker, defender):
@@ -97,7 +117,10 @@ def check(attacker, defender):
 
 def apply(result):
     a, d, mv = result["attacker"], result["defender"], result["move"]
-    a.move_hit = True
+    if result.get("projectile") is not None:
+        result["projectile"].alive = False
+    else:
+        a.move_hit = True
     d.hp = max(0, d.hp - result["damage"])
     if result["blocked"]:
         a.add_gauge(int(mv.damage * GAUGE_ON_BLOCK))
@@ -112,7 +135,7 @@ def apply(result):
         d.take_hit(stun, knockdown=mv.knockdown or d.hp == 0 or not d.grounded)
         push = mv.push
         d.events.append("%s:%s:%d" % ("counter" if result["counter"] else "hit", mv.name, result["damage"]))
-    d.x += push * a.facing
+    d.x += push * (result["projectile"].facing if result.get("projectile") else a.facing)
     a.events.append(("blocked:" if result["blocked"] else "landed:") + mv.name)
     if d.hp == 0:
         d.events.append("ko")
@@ -132,13 +155,28 @@ def clash(p1, p2):
             "counter": False, "clash": True, "damage": 0, "hitstop": HITSTOP_CLASH}
 
 
-def resolve(p1, p2):
-    """한 틱의 판정. 양쪽을 먼저 다 검사하고 나서 적용한다.
-    서로 맞으면(둘 다 가드가 아니면) 상쇄, 아니면 각자 적용."""
+def resolve(p1, p2, projectiles=()):
+    """한 틱의 판정. 근접 공격과 장풍을 먼저 다 검사하고 나서 적용한다.
+    근접 공격끼리 서로 맞으면(둘 다 가드가 아니면) 상쇄, 장풍끼리 부딪히면 둘 다 사라짐."""
+    live = [p for p in projectiles if p.alive]
+    for i, a in enumerate(live):                       # 장풍끼리 상쇄
+        for b in live[i + 1:]:
+            if a.side != b.side and a.alive and b.alive and overlap(a.box(), b.box()):
+                a.alive = b.alive = False
     r1, r2 = check(p1, p2), check(p2, p1)
+    pr = []
+    for p in live:
+        if p.alive:
+            target = p2 if p.side == 1 else p1
+            r = check_projectile(p, target)
+            if r:
+                pr.append(r)
     if r1 and r2 and not r1["blocked"] and not r2["blocked"]:
-        return [clash(p1, p2)]
-    results = [r for r in (r1, r2) if r is not None]
+        results = [clash(p1, p2)]
+        for r in pr:
+            apply(r)
+        return results + pr
+    results = [r for r in (r1, r2) if r is not None] + pr
     for r in results:
         apply(r)
     return results
