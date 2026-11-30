@@ -14,3 +14,6 @@ Thumbs.db
 bench/results.json
 bench/results.csv
 bench/frame_*.png
+
+# 스프라이트 확인용 미리보기
+assets/preview_*.png

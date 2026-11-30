@@ -319,7 +319,8 @@ class Fighter:
 
     # ------------------------------------------------------------ 렌더용
     def snapshot(self):
-        return {"name": self.name, "name_en": self.data.get("name_en", self.name), "x": self.x, "y": self.y, "facing": self.facing,
+        return {"name": self.name, "id": self.data.get("id"), "vx": self.vx,
+                "name_en": self.data.get("name_en", self.name), "x": self.x, "y": self.y, "facing": self.facing,
                 "state": self.state, "t": self.t, "hp": self.hp, "max_hp": self.max_hp,
                 "gauge": self.gauge,
                 "crouching": self.crouching, "phase": self.attack_phase,

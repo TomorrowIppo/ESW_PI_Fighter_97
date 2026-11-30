@@ -11,6 +11,7 @@ from .projectile import Projectile
 
 ROUND_SECONDS = 99
 SUPER_FREEZE = 40        # 초필살기 발동 순간 화면 정지 (틱)
+SPARK_TICKS = 9          # 타격 불꽃 표시 시간 (3프레임 x 3틱)
 
 
 class Match:
@@ -26,6 +27,7 @@ class Match:
         self.hitstop = 0                           # 남은 히트스톱 틱 (양쪽 정지)
         self.projectiles = []
         self.super_flash = None                    # (발동한 쪽 1/2, 끝나는 틱)
+        self.sparks = []                           # 타격·가드 불꽃 (x, 높이, 종류, 시작 틱)
         self._held_press = [frozenset(), frozenset()]   # 히트스톱 중 눌린 버튼 (풀린 뒤 반영)
 
     def tick(self, i1, i2):
@@ -60,6 +62,14 @@ class Match:
         self.projectiles = [pr for pr in self.projectiles if pr.alive]
         if self.last_hits:
             self.hitstop = max(h["hitstop"] for h in self.last_hits)
+            for h in self.last_hits:
+                d = h["defender"]
+                fx = d.x - d.facing * d.data["width"] * 0.4
+                kind = "guard" if h["blocked"] else "hit"
+                if h["clash"]:
+                    fx, kind = (p1.x + p2.x) / 2.0, "hit"
+                self.sparks.append((fx, d.y + d.data["height"] * 0.6, kind, self.tick_no))
+        self.sparks = [sp for sp in self.sparks if self.tick_no - sp[3] < SPARK_TICKS]
         for side, f in ((1, p1), (2, p2)):
             if any(e.startswith("super:") for e in f.events):
                 self.hitstop = max(self.hitstop, SUPER_FREEZE)   # 초필살기 발동 연출 정지
@@ -93,6 +103,7 @@ class Match:
         self.last_hits = []
         self.projectiles = []
         self.super_flash = None
+        self.sparks = []
 
     @property
     def seconds_left(self):
@@ -106,6 +117,8 @@ class Match:
         return {"p1": self.p1.snapshot(), "p2": self.p2.snapshot(),
                 "time": self.seconds_left, "tick": self.tick_no, "hitstop": self.hitstop,
                 "projectiles": [pr.snapshot() for pr in self.projectiles],
+                "sparks": [(x, y, k, self.tick_no - t0) for x, y, k, t0 in self.sparks
+                           if self.tick_no - t0 < SPARK_TICKS],
                 "super_flash": self.super_flash[0] if self.super_flash and self.tick_no < self.super_flash[1] else None}
 
 
