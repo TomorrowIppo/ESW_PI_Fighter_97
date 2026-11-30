@@ -3,6 +3,7 @@
 판정 스레드(tick)  : 입력 읽기 -> P2 입력(CPU) -> Bout.tick -> 이벤트 처리
 렌더(render)       : 스냅샷 -> 배경 / 캐릭터 / 이펙트 / HUD 합성 -> 전송
 """
+from .cpu import CPUController
 from .dirty import DirtyPresenter
 from .display import Display
 from .engine import FixedTickLoop
@@ -44,7 +45,7 @@ class Game:
         self.bout = Bout(p1, p2)
         self.reader = reader
         self.display = display
-        self.cpu = cpu or idle_cpu
+        self.cpu = cpu or CPUController(level=1)
         self.show_boxes = show_boxes
         self.fps = FpsCounter(pos=(104, 226), label="", enabled=show_fps)
         self.hud = HUD()
