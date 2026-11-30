@@ -42,9 +42,42 @@ _FREE = (IDLE, WALK, CROUCH)           # 새 행동을 고를 수 있는 상태
 # 공격도 마찬가지로 후딜레이 마지막 틱 다음 틱에 바로 다음 행동을 받는다.
 
 
+REQUIRED_STATS = ("hp", "walk_forward", "walk_back", "jump_vy", "jump_vx", "gravity",
+                  "width", "height", "crouch_height", "down_ticks", "wakeup_ticks")
+REQUIRED_MOVE = ("startup", "active", "recovery", "damage", "hitstun", "blockstun", "box")
+
+
+def validate_character(data, source="?"):
+    """캐릭터 데이터 검사. 잘못된 값은 게임 도중이 아니라 불러올 때 바로 알린다."""
+    errors = []
+    for k in REQUIRED_STATS:
+        if k not in data:
+            errors.append("%s: '%s' 없음" % (source, k))
+    for name, mv in data.get("moves", {}).items():
+        for k in REQUIRED_MOVE:
+            if k not in mv:
+                errors.append("%s: %s.%s 없음" % (source, name, k))
+        for k in ("startup", "active"):
+            if k in mv and (not isinstance(mv[k], int) or mv[k] < 1):
+                errors.append("%s: %s.%s 는 1 이상 정수 (%r)" % (source, name, k, mv[k]))
+        for k in ("recovery", "damage", "hitstun", "blockstun"):
+            if k in mv and (not isinstance(mv[k], int) or mv[k] < 0):
+                errors.append("%s: %s.%s 는 0 이상 정수 (%r)" % (source, name, k, mv[k]))
+        if "box" in mv and len(mv["box"]) != 4:
+            errors.append("%s: %s.box 는 [x, y, 폭, 높이]" % (source, name))
+    if errors:
+        raise ValueError("캐릭터 데이터 오류\n  " + "\n  ".join(errors))
+    return data
+
+
 def load_character(char_id):
-    with open(os.path.join(DATA_DIR, char_id + ".json"), encoding="utf-8") as f:
-        return json.load(f)
+    path = os.path.join(DATA_DIR, char_id + ".json")
+    with open(path, encoding="utf-8") as f:
+        return validate_character(json.load(f), os.path.basename(path))
+
+
+def list_characters():
+    return sorted(f[:-5] for f in os.listdir(DATA_DIR) if f.endswith(".json"))
 
 
 class Move:
@@ -65,6 +98,13 @@ class Move:
         self.push = push               # 맞거나 막은 쪽이 밀려나는 거리(px)
         self.knockdown = knockdown
         self.extra = extra
+
+    def advantage(self):
+        """첫 지속 틱에 맞았을 때 (맞힌 쪽이 먼저 움직일 수 있는 틱 수 : 히트, 가드).
+        공격자는 남은 지속 (active-1) + 후딜레이 동안 못 움직이고, 맞은 쪽은 경직 틱만큼 못 움직인다.
+        +면 공격자 유리, -면 반격당할 수 있음."""
+        remain = self.active - 1 + self.recovery
+        return self.hitstun - remain, self.blockstun - remain
 
     def phase(self, t):
         """t : 공격 시작 후 지난 틱 (1부터). 발생 1~startup, 지속, 후딜레이."""
