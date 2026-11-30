@@ -9,11 +9,15 @@
 영역 만들기
 1. 바뀐 픽셀이 있는 행들을 띠(band)로 묶는다 (row_gap 행 이하 틈은 같은 띠).
 2. 띠마다 바뀐 열 구간을 찾는다 (col_gap 열 이하 틈은 이어 붙임) -> 사각형.
-3. (1.6) 가까운 사각형은 합쳤을 때 더 보내게 되는 픽셀 비용이 영역 명령 1회 비용보다
-   작으면 하나로 합친다. 사각형이 max_rects 를 넘으면 전부 하나로 합친다.
+3. (1.6) 비용 = Σ(픽셀 수 + 영역 1개당 고정 비용). 두 사각형을 합쳐서 늘어나는 픽셀이
+   영역 1개 고정 비용보다 적으면 합친다 (비용이 줄어드는 동안 반복).
+   전체 비용이 화면 전체 1장 비용보다 크면 전체를 한 번에 보낸다.
 
-영역 명령 1회 비용은 RECT_OVERHEAD_PX(픽셀 환산)로 둔다 : 주소 창 설정 명령 2개 + 전송 시작
-오버헤드가 픽셀 수백 개를 보내는 시간과 비슷하다 (tools/measure.py 로 측정해 조정).
+영역 1개 고정 비용 RECT_OVERHEAD_PX 는 Pi 5 실측으로 정했다 (2026-12-01, 64MHz).
+- 전체 화면 57,600픽셀 전송 20.15ms -> 픽셀당 약 0.35us
+- 685픽셀 영역 1개 전송 0.66ms -> 픽셀분 0.24ms + 고정 약 0.42ms ≈ 1,200픽셀
+주소 창 설정 명령 2개와 SPI 전송 호출 자체의 오버헤드가 생각보다 커서, 작은 영역을 여러 번
+보내는 것보다 조금 넓게 한 번 보내는 편이 빠른 경우가 많다.
 """
 import time
 
@@ -21,7 +25,8 @@ import numpy as np
 
 from .display import H, W
 
-RECT_OVERHEAD_PX = 400
+RECT_OVERHEAD_PX = 1200
+FULL = (0, 0, W - 1, H - 1)
 
 
 def _runs(idx, gap):
@@ -54,42 +59,39 @@ def union(a, b):
     return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
 
 
-def merge_rects(rects, overhead=RECT_OVERHEAD_PX, max_rects=6):
-    """합쳐서 늘어나는 픽셀 수 < 영역 명령 1회 비용이면 합친다 (욕심쟁이 방식, WBS 1.6)."""
+def cost(rects, overhead=RECT_OVERHEAD_PX):
+    return sum(area(r) + overhead for r in rects)
+
+
+def merge_rects(rects, overhead=RECT_OVERHEAD_PX):
+    """비용(픽셀 + 영역당 고정 비용)이 줄어드는 동안 가장 이득이 큰 두 사각형을 합친다 (WBS 1.6)."""
     rects = list(rects)
-    merged = True
-    while merged and len(rects) > 1:
-        merged = False
+    while len(rects) > 1:
         best = None
         for i in range(len(rects)):
             for j in range(i + 1, len(rects)):
                 u = union(rects[i], rects[j])
-                extra = area(u) - area(rects[i]) - area(rects[j])
-                if extra < overhead and (best is None or extra < best[0]):
-                    best = (extra, i, j, u)
-        if best:
-            _, i, j, u = best
-            rects = [r for k, r in enumerate(rects) if k not in (i, j)] + [u]
-            merged = True
-    if len(rects) > max_rects:
-        u = rects[0]
-        for r in rects[1:]:
-            u = union(u, r)
-        rects = [u]
+                gain = area(rects[i]) + area(rects[j]) + overhead - area(u)
+                if gain > 0 and (best is None or gain > best[0]):
+                    best = (gain, i, j, u)
+        if best is None:
+            break
+        _, i, j, u = best
+        rects = [r for k, r in enumerate(rects) if k not in (i, j)] + [u]
+    if rects and cost(rects, overhead) >= cost([FULL], overhead):
+        rects = [FULL]
     return sorted(rects, key=lambda r: (r[1], r[0]))
 
 
 class DirtyPresenter:
     """합성된 프레임을 받아 바뀐 영역만 Display 로 보낸다."""
 
-    def __init__(self, display, merge=False, row_gap=2, col_gap=8, overhead=RECT_OVERHEAD_PX,
-                 max_rects=6):
+    def __init__(self, display, merge=False, row_gap=2, col_gap=8, overhead=RECT_OVERHEAD_PX):
         self.display = display
         self.merge = merge
         self.row_gap = row_gap
         self.col_gap = col_gap
         self.overhead = overhead
-        self.max_rects = max_rects
         self.prev = None
         # 마지막 프레임 통계
         self.rects = []
@@ -110,7 +112,7 @@ class DirtyPresenter:
         else:
             rects = changed_rects(self.prev, cur, self.row_gap, self.col_gap)
             if self.merge:
-                rects = merge_rects(rects, self.overhead, self.max_rects)
+                rects = merge_rects(rects, self.overhead)
         self.diff_ms = (time.perf_counter() - t0) * 1000.0
         conv = send = 0.0
         for x0, y0, x1, y1 in rects:

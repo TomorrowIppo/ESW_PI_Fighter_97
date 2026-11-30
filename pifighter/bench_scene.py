@@ -40,7 +40,9 @@ def make_sprite(color, w=40, h=64):
 class TestScene:
     """틱마다 캐릭터가 움직이고 HP가 줄어드는 테스트 장면."""
 
-    def __init__(self):
+    def __init__(self, sparks=0):
+        """sparks : 화면 여기저기 움직이는 작은 이펙트 수 (갱신 영역이 흩어지는 장면, WBS 1.6)."""
+        self.sparks = sparks
         p1 = make_sprite((240, 200, 60))
         p2 = make_sprite((80, 200, 255)).transpose(Image.FLIP_LEFT_RIGHT)
         self.sprites = (p1, p2)
@@ -67,6 +69,11 @@ class TestScene:
         if s["t"] % 20 < 4:   # 타격 이펙트 흉내
             cx = (s["x1"] + s["x2"]) // 2 + 20
             d.ellipse((cx - 10, 150, cx + 10, 170), outline=(255, 255, 255), width=2)
+        for i in range(self.sparks):          # 틱 번호로만 위치가 정해짐 (매번 같은 장면)
+            t = s["t"] + i * 37
+            x = 20 + (t * (3 + i % 4)) % 200
+            y = 40 + (i * 53 + t * (1 + i % 3)) % 150
+            d.rectangle((x, y, x + 5, y + 5), fill=(255, 160 + (i * 20) % 90, 40))
 
     def draw_hud(self, _img, d, s):
         d.rectangle((6, 8, 104, 18), outline=(255, 255, 255))

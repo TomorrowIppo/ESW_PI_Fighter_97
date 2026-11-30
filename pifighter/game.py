@@ -97,7 +97,7 @@ class Game:
             self.reader = InputReader()
         if own_display:
             self.display = Display()
-        self.presenter = DirtyPresenter(self.display)
+        self.presenter = DirtyPresenter(self.display, merge=True)   # 가까운 영역 합치기 (WBS 1.6)
         try:
             self.loop = FixedTickLoop(self.tick, self.render, self.snapshot)
             return self.loop.run(duration=duration).summary()
