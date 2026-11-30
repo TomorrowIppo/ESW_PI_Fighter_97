@@ -10,6 +10,7 @@ from .hud import HUD
 from .input import A, B, LEFT, RIGHT, HoldDetector, InputReader, InputState
 from .metrics import FpsCounter
 from .render import FrameComposer
+from .replay import Recorder, Replay, load, state_digest
 from .rounds import Bout
 from .view import (FONT, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
                    plain_background)
@@ -31,7 +32,15 @@ def idle_cpu(n, me, opp):
 
 class Game:
     def __init__(self, p1="kangcheol", p2="yuna", show_boxes=False, show_fps=True,
-                 reader=None, display=None, cpu=None):
+                 reader=None, display=None, cpu=None, record=None, replay=None):
+        self.replay = None
+        if replay:
+            meta, frames = load(replay)
+            p1, p2 = meta["p1"], meta["p2"]
+            self.replay = Replay(frames)
+        self.record_path = record
+        self.recorder = Recorder(p1, p2) if record else None
+        self.events = []           # (틱, 종류) : 카운터·상쇄·K.O. 등 결과 비교용 (WBS 2.7)
         self.bout = Bout(p1, p2)
         self.reader = reader
         self.display = display
@@ -49,11 +58,19 @@ class Game:
 
     # ---------------------------------------------------------- 판정 스레드
     def tick(self, n):
-        i1 = self.reader.poll()
+        live = self.reader.poll() if self.reader is not None else None
         m = self.bout.match
-        i2 = self.cpu(n, m.p2, m.p1)
+        if self.replay is not None:
+            i1, i2 = self.replay.next()
+        else:
+            i1 = live
+            i2 = self.cpu(n, m.p2, m.p1)
+        if self.recorder is not None:
+            self.recorder.add(i1, i2)
         hits = self.bout.tick(i1, i2)
         for h in hits:
+            kind = "clash" if h["clash"] else ("block" if h["blocked"] else ("counter" if h["counter"] else "hit"))
+            self.events.append((n, kind, h["move"].name, h["damage"]))
             if h["clash"]:
                 text = "CLASH!"
             elif h["counter"]:
@@ -62,8 +79,10 @@ class Game:
                 text = None
             if text:
                 self.popup = (text, n + 45)
-        if self.quit_hold.update(i1):
+        if live is not None and self.quit_hold.update(live):
             self.loop.stop()
+        if self.replay is not None and self.replay.i > len(self.replay.frames) + 60:
+            self.loop.stop()          # 재생이 끝나고 1초 뒤 종료
 
     def snapshot(self):
         s = self.bout.hud_snapshot()
@@ -106,7 +125,12 @@ class Game:
         self.presenter = DirtyPresenter(self.display, merge=True)   # 가까운 영역 합치기 (WBS 1.6)
         try:
             self.loop = FixedTickLoop(self.tick, self.render, self.snapshot)
-            return self.loop.run(duration=duration).summary()
+            summary = self.loop.run(duration=duration).summary()
+            if self.recorder is not None:
+                self.recorder.save(self.record_path)
+            summary["digest"] = state_digest(self.bout.match)
+            summary["events"] = len(self.events)
+            return summary
         finally:
             if own_reader:
                 self.reader.close()

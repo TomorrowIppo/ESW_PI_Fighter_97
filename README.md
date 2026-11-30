@@ -121,6 +121,8 @@ gantt
 ```bash
 python3 main.py            # P1 = 본넷 조작, P2 = CPU, A+B 3초 = 종료
 python3 main.py --boxes    # 판정 박스 표시
+python3 main.py --record play.jsonl   # 양쪽 입력 기록
+python3 main.py --replay play.jsonl   # 기록한 입력 그대로 재생
 ```
 
 ## 엔진 검증
@@ -152,3 +154,5 @@ python3 tools/play_fight.py             # 판정 : 판정 박스 표시 + 체력
 `pifighter/dirty.py` 의 `DirtyPresenter` 는 매 프레임 전체를 합성(0.5ms)한 뒤 직전 프레임과 비교해 바뀐 사각형만 전송한다(부분 갱신). 비교 기반이라 캐릭터·HUD 무엇이 바뀌어도 빠짐없이 잡힌다. Pi 5 실측(2026-12-01, 10초) : 전체 전송 45.6FPS → 부분 갱신 60.1FPS(틱 상한), 프레임당 평균 2.9개 영역 · 화면의 7.8%, 렌더 4.97ms(p99 7.15ms). 정적인 그림은 `to_565_array()` 로 미리 RGB565 로 바꿔 `Display.blit()` 에 그대로 넘길 수 있다.
 
 화면 갱신은 판정 틱과 맞춰 60FPS로 제한한다(새 틱이 나왔을 때만 그림). 상한 없이 그리면 같은 장면을 445FPS로 다시 보내 패널 주사율(약 60Hz)보다 7배 이상 빨라지고 티어링이 생긴다. 갱신 영역은 "픽셀 수 + 영역 1개당 고정 비용(약 1,200픽셀, 실측)" 이 줄어드는 동안 가까운 것끼리 합친다. 작은 이펙트 12개가 흩어진 장면에서 영역 10.6개 → 6.7개, 전송 7.25ms → 6.77ms. 측정 : `tools/measure.py --merge --sparks 12`.
+
+`pifighter/replay.py` 는 양쪽 입력을 틱 단위로 기록·재생한다. `tools/replay_check.py` 는 같은 입력을 렌더 시간 0·16·22·50·100ms(화면 60~10FPS)로 재생해 판정 이벤트와 틱별 상태 해시를 비교한다. Pi 5 확인(2026-12-01) : 카운터 3·상쇄 1·히트 3·가드 1이 들어간 11.3초 시나리오가 다섯 경우 모두 같은 결과([`bench/results/replay_check_2026-12-01.txt`](bench/results/replay_check_2026-12-01.txt)).

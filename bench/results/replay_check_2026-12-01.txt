@@ -1,0 +1,8 @@
+리플레이 (내장 시나리오) : 676틱 (11.3초), kangcheol vs yuna
+  렌더   0ms : 화면  60.0FPS, 로직 60.08틱/초 | 이벤트 block 1 clash 1 counter 3 hit 3 | 상태 해시 194b1250619c
+  렌더  16ms : 화면  60.0FPS, 로직 60.08틱/초 | 이벤트 block 1 clash 1 counter 3 hit 3 | 상태 해시 194b1250619c
+  렌더  22ms : 화면  45.3FPS, 로직 59.98틱/초 | 이벤트 block 1 clash 1 counter 3 hit 3 | 상태 해시 194b1250619c
+  렌더  50ms : 화면  20.0FPS, 로직 59.84틱/초 | 이벤트 block 1 clash 1 counter 3 hit 3 | 상태 해시 194b1250619c
+  렌더 100ms : 화면  10.0FPS, 로직 59.88틱/초 | 이벤트 block 1 clash 1 counter 3 hit 3 | 상태 해시 194b1250619c
+
+결과 : PASS - 모든 렌더 속도에서 이벤트·상태가 같음
