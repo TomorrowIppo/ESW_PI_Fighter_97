@@ -124,6 +124,7 @@ python3 tools/check_display.py          # 디스플레이 : 전체 화면 전송
 python3 tools/check_input.py            # 입력 : 화면에 누른 버튼·방향·횟수 표시 (A+B 2초 = 종료)
 python3 tools/measure.py --stage <이름>  # 최적화 단계별 측정 : 프레임별 CSV + summary.csv 누적
 python3 tools/play_state.py             # 상태 머신 : P1 조작 + P2 허수아비 (A+B 2초 = 종료)
+python3 tools/play_fight.py             # 판정 : 판정 박스 표시 + 체력 감소/가드 확인
 ```
 
 `pifighter/engine/loop.py` 의 `FixedTickLoop` 은 판정 로직을 별도 스레드에서 60Hz 마감 시각에 맞춰 실행하고, 화면은 가장 최신 틱의 스냅샷만 그린다(렌더 스킵). Pi 5 실측(2026-11-23) : 실제 64MHz numpy 전체 화면 전송과 함께 돌렸을 때 화면 47.0FPS, 로직 60.00틱/초, 틱 지연 p99 0.12ms. 단일 스레드 누적 방식(`mode="accum"`)은 틱 수는 같지만 틱 지연 p99가 21.4ms로 한 틱보다 커서 기본값으로 쓰지 않는다. 가짜 렌더 측정 원본 : [`bench/results/loop_check_2026-11-23.csv`](bench/results/loop_check_2026-11-23.csv)
@@ -135,3 +136,5 @@ python3 tools/play_state.py             # 상태 머신 : P1 조작 + P2 허수�
 `pifighter/metrics.py` 의 `FpsCounter` 는 화면 구석에 FPS를 표시하고(조이스틱 가운데 버튼으로 켜기/끄기), `FrameLogger` 는 프레임마다 합성·변환·전송 시간과 FPS를 모아 CSV로 저장한다. `tools/measure.py` 는 표준 테스트 장면(`pifighter/bench_scene.py`)을 같은 조건으로 돌려 `bench/results/frames/` 에 프레임별 기록, [`bench/results/summary.csv`](bench/results/summary.csv) 에 단계 요약을 남긴다. Pi 5 실측(2026-11-23, 10초) : numpy 전체 전송 64MHz 45.7FPS(최저 44.7), 24MHz 20.2FPS, 두 경우 모두 로직 60.00틱/초.
 
 `pifighter/fighter.py` 의 `Fighter` 는 대기·이동·점프·앉기·공격·가드·피격·다운 중 한 상태만 가지며, 상태마다 받을 수 있는 입력이 정해져 있다(공격 중 이동 불가, 공중·경직 중 입력 무시 등). 공격은 발생·지속·후딜레이 틱 수를 `data/characters/*.json` 에서 읽는다. 뒤 방향을 누르고 있으면 상대가 공격할 때 가드, ↙ 는 앉아 가드이며, 조작은 항상 캐릭터가 보는 쪽 기준이라 좌우가 바뀌어도 같다. 테스트 도구는 조이스틱 가운데 버튼이 방향 접점과 같이 눌려 불안정하므로 A+B 2초 누르기로 종료한다.
+
+`pifighter/combat.py` 는 공격의 지속 구간에만 공격 판정 박스를 켜고 상대 피격 박스와 겹치면 맞은 것으로 처리한다(공격 하나당 한 번). 매 틱 양쪽 공격을 먼저 모두 검사한 뒤 결과를 한꺼번에 적용해 처리 순서에 따른 유불리가 없다. 가드하면 데미지 15%만 받고 더 밀려나며, 하단기(앉은 킥)는 앉아 가드로만 막힌다. `pifighter/match.py` 의 `Match` 가 한 틱의 순서(입력 → 밀어내기 → 판정)를 묶는다. Pi 5 실기 확인(2026-11-23) : 펀치 60·킥 90 감소, 가드 시 8~12로 축소, 서서 가드에 앉은 킥 관통, K.O. 동작, 로직 60.01틱/초.

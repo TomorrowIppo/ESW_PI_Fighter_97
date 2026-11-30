@@ -49,13 +49,21 @@ def load_character(char_id):
 class Move:
     """기술 하나의 프레임 데이터 (틱 단위)."""
 
-    def __init__(self, name, startup, active, recovery, **extra):
+    def __init__(self, name, startup, active, recovery, damage=0, hitstun=0, blockstun=0,
+                 box=(0, 0, 0, 0), low=False, push=0.0, knockdown=False, **extra):
         self.name = name
         self.startup = startup
         self.active = active
         self.recovery = recovery
         self.total = startup + active + recovery
-        self.extra = extra             # 데미지·판정 박스 등은 WBS 2.2/2.3 에서 사용
+        self.damage = damage
+        self.hitstun = hitstun         # 맞은 쪽 경직 틱
+        self.blockstun = blockstun     # 가드한 쪽 경직 틱
+        self.box = tuple(box)          # 공격 판정 [앞쪽 x, 땅에서 y, 폭, 높이] (캐릭터 중심 기준)
+        self.low = low                 # 하단기 : 앉아 가드로만 막힘
+        self.push = push               # 맞거나 막은 쪽이 밀려나는 거리(px)
+        self.knockdown = knockdown
+        self.extra = extra
 
     def phase(self, t):
         """t : 공격 시작 후 지난 틱 (1부터). 발생 1~startup, 지속, 후딜레이."""
@@ -81,6 +89,7 @@ class Fighter:
         self.state = IDLE
         self.t = 0                     # 현재 상태에 들어온 뒤 지난 틱
         self.move = None               # ATTACK 중인 기술
+        self.move_hit = False          # 이번 공격이 이미 맞았는지 (한 번만 맞게)
         self.stun = 0                  # HIT / GUARD 경직 남은 틱
         self.guard_low = False         # 앉아 가드 중인지
         self.holding_back = False      # 이번 틱에 뒤 방향을 누르고 있는지
@@ -120,6 +129,7 @@ class Fighter:
 
     def start_attack(self, name):
         self.move = self.moves[name]
+        self.move_hit = False
         self.vx = 0.0
         self._enter(ATTACK)
         self.events.append("attack:" + name)
@@ -129,6 +139,7 @@ class Fighter:
         self.move = None
         self.vx = 0.0
         if knockdown:
+            self.y = self.vy = 0.0         # M1 : 공중에서 맞아도 바로 땅에 쓰러짐
             self._enter(DOWN)
         else:
             self.stun = stun_ticks
@@ -138,7 +149,7 @@ class Fighter:
         """가드 성공 처리 (2.2에서 호출)."""
         self.move = None
         self.vx = 0.0
-        self.guard_low = self.crouching or self.guard_low
+        self.guard_low = self.crouching
         self.stun = stun_ticks
         self._enter(GUARD)
 

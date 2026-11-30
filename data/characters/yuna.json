@@ -13,10 +13,11 @@
   "crouch_height": 38,
   "down_ticks": 45,
   "wakeup_ticks": 16,
+  "guard_damage_ratio": 0.15,
   "moves": {
-    "punch":        {"startup": 3, "active": 2, "recovery": 8},
-    "kick":         {"startup": 5, "active": 3, "recovery": 11},
-    "crouch_punch": {"startup": 3, "active": 2, "recovery": 7},
-    "crouch_kick":  {"startup": 6, "active": 3, "recovery": 12}
+    "punch": {"startup": 3, "active": 2, "recovery": 8, "damage": 40, "hitstun": 14, "blockstun": 10, "box": [6, 38, 22, 10], "low": false, "push": 3.0},
+    "kick": {"startup": 5, "active": 3, "recovery": 11, "damage": 65, "hitstun": 17, "blockstun": 12, "box": [6, 20, 30, 12], "low": false, "push": 4.0},
+    "crouch_punch": {"startup": 3, "active": 2, "recovery": 7, "damage": 35, "hitstun": 12, "blockstun": 9, "box": [6, 20, 22, 10], "low": false, "push": 2.5},
+    "crouch_kick": {"startup": 6, "active": 3, "recovery": 12, "damage": 55, "hitstun": 16, "blockstun": 12, "box": [4, 0, 32, 10], "low": true, "push": 3.5, "knockdown": true}
   }
 }
