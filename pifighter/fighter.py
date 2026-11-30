@@ -26,6 +26,8 @@
 import json
 import os
 
+from .command import InputBuffer
+
 IDLE, WALK, JUMP, CROUCH, ATTACK, GUARD, HIT, DOWN = (
     "IDLE", "WALK", "JUMP", "CROUCH", "ATTACK", "GUARD", "HIT", "DOWN")
 STATES = (IDLE, WALK, JUMP, CROUCH, ATTACK, GUARD, HIT, DOWN)
@@ -120,6 +122,9 @@ class Fighter:
         self.data = data
         self.name = data.get("name", data.get("id", "?"))
         self.moves = {k: Move(k, **v) for k, v in data.get("moves", {}).items()}
+        # 커맨드 기술은 JSON 에 적힌 순서대로 검사한다 (겹치는 커맨드는 앞에 둔 것이 우선)
+        self.specials = [m for m in self.moves.values() if m.extra.get("command")]
+        self.buffer = InputBuffer()
         self.max_hp = data["hp"]
         self.hp = self.max_hp
         self.gauge = 0
@@ -155,6 +160,12 @@ class Fighter:
     def flip(self):
         """스프라이트 좌우 반전 여부 (원본 그림은 오른쪽을 본다)."""
         return self.facing < 0
+
+    @property
+    def invincible(self):
+        """무적 구간 (예 : 오버클럭 어퍼 발생 6틱)."""
+        inv = self.move.extra.get("invincible", 0) if self.state == ATTACK and self.move else 0
+        return inv > 0 and self.t <= inv
 
     def is_guarding(self):
         """지금 공격을 받으면 막을 수 있는지. 2.2 판정에서 사용."""
@@ -215,6 +226,7 @@ class Fighter:
             self.face(opponent.x)
         d = inp.numpad(self.facing) if inp is not None else 5
         self.holding_back = d in (4, 1)
+        self.buffer.push(inp, self.facing)    # 경직·공격 중에도 기록 (미리 입력 가능)
 
         st = self.state
         if st in (HIT, GUARD) and self.stun > 0:
@@ -224,7 +236,9 @@ class Fighter:
         elif st == JUMP:
             self.vy -= self.data["gravity"]
         elif st == ATTACK and self.t <= self.move.total:
-            pass                            # 발생·지속·후딜레이 : 이동·점프·다른 공격 불가
+            # 발생·지속·후딜레이 : 이동·점프·다른 공격 불가. 돌진기만 발생~지속 동안 앞으로 이동
+            dash = self.move.extra.get("dash")
+            self.vx = dash * self.facing if dash and self.t <= self.move.startup + self.move.active else 0.0
         else:
             if st == ATTACK:
                 self.move = None
@@ -236,6 +250,14 @@ class Fighter:
         pressed_a = inp is not None and inp.pressed_any("A")
         pressed_b = inp is not None and inp.pressed_any("B")
         down = d in (1, 2, 3)
+        if pressed_a or pressed_b:
+            for mv in self.specials:                       # 커맨드 기술 먼저 (WBS 2.5)
+                if self.buffer.match(mv.extra["command"], self.facing, inp.pressed):
+                    if mv.extra["command"].startswith("["):
+                        self.buffer.consume_charge()
+                    self.start_attack(mv.name)
+                    self.events.append("special:" + mv.name)
+                    return
         if pressed_a or pressed_b:
             name = ("crouch_" if down else "") + ("punch" if pressed_a else "kick")
             if name in self.moves:
