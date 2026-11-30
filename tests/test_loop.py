@@ -62,6 +62,21 @@ class FixedTickLoopTest(unittest.TestCase):
         s = self.check("accum", 50)
         self.assertGreater(s.skipped, 0)
 
+    def test_stop_from_tick(self):
+        for mode in ("thread", "accum"):
+            holder = {}
+
+            def tick(n):
+                if n == 10:
+                    holder["loop"].stop()
+
+            loop = FixedTickLoop(tick, lambda s, n: None, mode=mode)
+            holder["loop"] = loop
+            t0 = time.perf_counter()
+            s = loop.run(duration=3.0)
+            self.assertLess(time.perf_counter() - t0, 1.0)   # 막히지 않고 바로 끝남
+            self.assertEqual(s.ticks, 11)
+
     def test_tick_error_propagates(self):
         def bad(n):
             if n == 3:

@@ -87,7 +87,8 @@ class FixedTickLoop:
         # 이보다 더 밀리면(예: 디버거로 멈춤) 따라잡기를 포기하고 시각을 다시 맞춘다.
         self.max_lag = max_lag_ticks * self.dt
         self.stats = LoopStats()
-        self._lock = threading.Lock()
+        # tick() 안에서 stop()을 불러도 막히지 않도록 재진입 가능한 락을 쓴다
+        self._lock = threading.RLock()
         self._cond = threading.Condition(self._lock)
         self._running = False
         self._tick_no = 0           # 다음에 실행할 틱 번호
