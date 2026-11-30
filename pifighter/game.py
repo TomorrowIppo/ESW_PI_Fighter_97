@@ -13,7 +13,8 @@ from .metrics import FpsCounter
 from .render import FrameComposer
 from .replay import Recorder, Replay, load, state_digest
 from .rounds import Bout
-from .view import (FONT, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
+from .sprites import SpriteBank
+from .view import (FONT, GROUND, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
                    plain_background)
 
 QUIT_TICKS = 180      # A+B 3초 = 종료
@@ -49,7 +50,13 @@ class Game:
         self.show_boxes = show_boxes
         self.fps = FpsCounter(pos=(104, 226), label="", enabled=show_fps)
         self.hud = HUD()
-        self.comp = FrameComposer(plain_background())
+        try:
+            self.sprites = SpriteBank()          # 시작할 때 한 번만 불러옴 (WBS 5.1)
+            background = self.sprites.background
+        except (OSError, KeyError, ValueError):
+            self.sprites = None                  # 그림이 없으면 사각형으로
+            background = plain_background()
+        self.comp = FrameComposer(background)
         self.comp.add("fighters", self._draw_fighters)
         self.comp.add("effects", self._draw_effects)
         self.comp.add("ui", self._draw_ui)
@@ -92,12 +99,22 @@ class Game:
         return s
 
     # ---------------------------------------------------------- 렌더
-    def _draw_fighters(self, _img, d, s):
-        draw_fighter_box(d, s["p1"])
-        draw_fighter_box(d, s["p2"])
+    def _draw_fighters(self, img, d, s):
+        for f in (s["p1"], s["p2"]):
+            if self.sprites is not None and self.sprites.has(f["id"]):
+                self.sprites.characters[f["id"]].draw(img, f, GROUND, s["tick"])
+            else:
+                draw_fighter_box(d, f)
 
-    def _draw_effects(self, _img, d, s):
-        draw_projectiles(d, s["projectiles"])
+    def _draw_effects(self, img, d, s):
+        if self.sprites is None:
+            draw_projectiles(d, s["projectiles"])
+        else:
+            for p in s["projectiles"]:
+                name = ("breakpoint" if p["freeze"] else "solder") + str((p["age"] // 6) % 2)
+                self.sprites.draw_fx(img, name, p["x"], GROUND - p["y"] - p["h"] / 2.0, p["facing"])
+            for x, y, kind, age in s.get("sparks", ()):
+                self.sprites.draw_fx(img, "%s%d" % (kind, min(2, age // 3)), x, GROUND - y)
         draw_boxes(d, s["boxes"])
 
     def _draw_ui(self, img, d, s):

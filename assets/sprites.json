@@ -1,0 +1,413 @@
+{
+ "characters": {
+  "kangcheol": {
+   "frame_w": 64,
+   "frame_h": 64,
+   "anchor": [
+    24,
+    63
+   ],
+   "frames": {
+    "c_guard": [
+     0,
+     0
+    ],
+    "c_kick": [
+     64,
+     0
+    ],
+    "c_punch": [
+     128,
+     0
+    ],
+    "crouch": [
+     192,
+     0
+    ],
+    "dash": [
+     256,
+     0
+    ],
+    "guard": [
+     320,
+     0
+    ],
+    "hit0": [
+     384,
+     0
+    ],
+    "hit1": [
+     448,
+     0
+    ],
+    "idle0": [
+     0,
+     64
+    ],
+    "idle1": [
+     64,
+     64
+    ],
+    "jump": [
+     128,
+     64
+    ],
+    "kick_a": [
+     192,
+     64
+    ],
+    "kick_r": [
+     256,
+     64
+    ],
+    "kick_s": [
+     320,
+     64
+    ],
+    "punch_a": [
+     384,
+     64
+    ],
+    "punch_r": [
+     448,
+     64
+    ],
+    "punch_s": [
+     0,
+     128
+    ],
+    "shoot": [
+     64,
+     128
+    ],
+    "super": [
+     128,
+     128
+    ],
+    "upper": [
+     192,
+     128
+    ],
+    "walk0": [
+     256,
+     128
+    ],
+    "walk1": [
+     320,
+     128
+    ],
+    "walk2": [
+     384,
+     128
+    ],
+    "walk3": [
+     448,
+     128
+    ],
+    "down": [
+     0,
+     192
+    ]
+   },
+   "anims": {
+    "idle": [
+     "idle0",
+     "idle0",
+     "idle1",
+     "idle1"
+    ],
+    "walk": [
+     "walk0",
+     "walk1",
+     "walk2",
+     "walk3"
+    ],
+    "punch": [
+     "punch_s",
+     "punch_a",
+     "punch_r"
+    ],
+    "kick": [
+     "kick_s",
+     "kick_a",
+     "kick_r"
+    ],
+    "crouch": [
+     "crouch"
+    ],
+    "crouch_punch": [
+     "crouch",
+     "c_punch",
+     "crouch"
+    ],
+    "crouch_kick": [
+     "crouch",
+     "c_kick",
+     "crouch"
+    ],
+    "jump": [
+     "jump"
+    ],
+    "guard": [
+     "guard"
+    ],
+    "crouch_guard": [
+     "c_guard"
+    ],
+    "hit": [
+     "hit0",
+     "hit1"
+    ],
+    "upper": [
+     "crouch",
+     "upper",
+     "idle0"
+    ],
+    "shoot": [
+     "punch_s",
+     "shoot",
+     "shoot"
+    ],
+    "dash": [
+     "punch_s",
+     "dash",
+     "punch_r"
+    ],
+    "super": [
+     "super",
+     "dash",
+     "upper"
+    ]
+   },
+   "sheet": "kangcheol.png"
+  },
+  "yuna": {
+   "frame_w": 64,
+   "frame_h": 64,
+   "anchor": [
+    24,
+    63
+   ],
+   "frames": {
+    "c_guard": [
+     0,
+     0
+    ],
+    "c_kick": [
+     64,
+     0
+    ],
+    "c_punch": [
+     128,
+     0
+    ],
+    "crouch": [
+     192,
+     0
+    ],
+    "dash": [
+     256,
+     0
+    ],
+    "guard": [
+     320,
+     0
+    ],
+    "hit0": [
+     384,
+     0
+    ],
+    "hit1": [
+     448,
+     0
+    ],
+    "idle0": [
+     0,
+     64
+    ],
+    "idle1": [
+     64,
+     64
+    ],
+    "jump": [
+     128,
+     64
+    ],
+    "kick_a": [
+     192,
+     64
+    ],
+    "kick_r": [
+     256,
+     64
+    ],
+    "kick_s": [
+     320,
+     64
+    ],
+    "punch_a": [
+     384,
+     64
+    ],
+    "punch_r": [
+     448,
+     64
+    ],
+    "punch_s": [
+     0,
+     128
+    ],
+    "shoot": [
+     64,
+     128
+    ],
+    "super": [
+     128,
+     128
+    ],
+    "upper": [
+     192,
+     128
+    ],
+    "walk0": [
+     256,
+     128
+    ],
+    "walk1": [
+     320,
+     128
+    ],
+    "walk2": [
+     384,
+     128
+    ],
+    "walk3": [
+     448,
+     128
+    ],
+    "down": [
+     0,
+     192
+    ]
+   },
+   "anims": {
+    "idle": [
+     "idle0",
+     "idle0",
+     "idle1",
+     "idle1"
+    ],
+    "walk": [
+     "walk0",
+     "walk1",
+     "walk2",
+     "walk3"
+    ],
+    "punch": [
+     "punch_s",
+     "punch_a",
+     "punch_r"
+    ],
+    "kick": [
+     "kick_s",
+     "kick_a",
+     "kick_r"
+    ],
+    "crouch": [
+     "crouch"
+    ],
+    "crouch_punch": [
+     "crouch",
+     "c_punch",
+     "crouch"
+    ],
+    "crouch_kick": [
+     "crouch",
+     "c_kick",
+     "crouch"
+    ],
+    "jump": [
+     "jump"
+    ],
+    "guard": [
+     "guard"
+    ],
+    "crouch_guard": [
+     "c_guard"
+    ],
+    "hit": [
+     "hit0",
+     "hit1"
+    ],
+    "upper": [
+     "crouch",
+     "upper",
+     "idle0"
+    ],
+    "shoot": [
+     "punch_s",
+     "shoot",
+     "shoot"
+    ],
+    "dash": [
+     "punch_s",
+     "dash",
+     "punch_r"
+    ],
+    "super": [
+     "super",
+     "dash",
+     "upper"
+    ]
+   },
+   "sheet": "yuna.png"
+  }
+ },
+ "background": "stage_lab.png",
+ "effects": "effects.png",
+ "effects_meta": {
+  "size": 24,
+  "frames": {
+   "hit0": [
+    0,
+    0
+   ],
+   "hit1": [
+    24,
+    0
+   ],
+   "hit2": [
+    48,
+    0
+   ],
+   "guard0": [
+    72,
+    0
+   ],
+   "guard1": [
+    0,
+    24
+   ],
+   "guard2": [
+    24,
+    24
+   ],
+   "solder0": [
+    48,
+    24
+   ],
+   "solder1": [
+    72,
+    24
+   ],
+   "breakpoint0": [
+    0,
+    48
+   ],
+   "breakpoint1": [
+    24,
+    48
+   ]
+  }
+ }
+}
