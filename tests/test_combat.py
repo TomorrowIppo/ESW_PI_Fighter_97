@@ -105,18 +105,55 @@ class CombatTest(unittest.TestCase):
             hits += m.tick(NONE, NONE)
         self.assertEqual(hits, [])
 
-    def test_simultaneous_hits_applied_together(self):
-        # 같은 틱에 서로 맞으면 둘 다 맞는다 (순서와 무관). 상쇄는 2.4에서.
+    def test_simultaneous_hits_clash(self):
+        # 같은 틱에 서로 맞으면 상쇄 : 데미지 없이 둘 다 튕겨남 (처리 순서와 무관)
         m = Match(x1=100, x2=134)
-        m.p2.moves["punch"].startup = 5           # 발생을 같게 맞춤
-        m.p2.moves["punch"].total = 5 + m.p2.moves["punch"].active + m.p2.moves["punch"].recovery
+        mv = m.p2.moves["punch"]
+        mv.startup, mv.total = 5, 5 + mv.active + mv.recovery    # 발생을 강철과 같게
         m.tick(inp(pressed=(A,)), inp(pressed=(A,)))
         hits = []
         for _ in range(10):
             hits += m.tick(NONE, NONE)
-        self.assertEqual(len(hits), 2)
-        self.assertLess(m.p1.hp, m.p1.max_hp)
-        self.assertLess(m.p2.hp, m.p2.max_hp)
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(hits[0]["clash"])
+        self.assertEqual((m.p1.hp, m.p2.hp), (m.p1.max_hp, m.p2.max_hp))
+        self.assertLess(m.p1.x, 100)
+        self.assertGreater(m.p2.x, 134)
+
+    def test_counter_in_startup(self):
+        m = Match(x1=100, x2=130)
+        m.tick(inp(pressed=(A,)), NONE)            # 강철 펀치 (발생 5)
+        m.tick(NONE, NONE)
+        m.tick(NONE, NONE)
+        m.tick(NONE, inp(pressed=(B,)))            # 유나 킥 (발생 5) -> 강철 지속 때 아직 발생 중
+        hits = []
+        for _ in range(6):
+            hits += m.tick(NONE, NONE)
+        self.assertEqual(len(hits), 1)
+        self.assertTrue(hits[0]["counter"])
+        self.assertEqual(m.p2.max_hp - m.p2.hp, 75)    # 60 * 1.25
+        self.assertEqual(m.p2.stun, 16 + 6 - 0)        # 경직 + 카운터 보너스 (히트스톱 중엔 줄지 않음)
+
+    def test_normal_hit_not_counter(self):
+        self.m.tick(inp(pressed=(A,)), NONE)
+        hits = self.run_ticks(10)
+        self.assertFalse(hits[0]["counter"])
+
+    def test_hitstop_freezes_and_buffers_press(self):
+        self.m.tick(inp(pressed=(A,)), NONE)
+        hits = []
+        while not hits:
+            hits = self.m.tick(NONE, NONE)
+        stop = self.m.hitstop
+        self.assertEqual(stop, 6)
+        x2, t2, timer = self.m.p2.x, self.m.p2.t, self.m.time_left
+        self.m.tick(NONE, inp(pressed=(A,)))       # 히트스톱 중 누른 버튼
+        for _ in range(stop - 1):
+            self.m.tick(NONE, NONE)
+        self.assertEqual((self.m.p2.x, self.m.p2.t, self.m.time_left), (x2, t2, timer))
+        self.m.tick(NONE, NONE)                    # 풀린 첫 틱 : 강철은 1틱 진행, 버퍼된 A 는 유나에게 전달
+        self.assertEqual(self.m.p2.state, HIT)     # 유나는 경직 중이라 공격은 안 나감
+        self.assertEqual(self.m.time_left, timer - 1)
 
     def test_ko(self):
         self.m.p2.hp = 30
