@@ -22,17 +22,24 @@ PIN_BACKLIGHT = "D26"
 SPI_HZ = 64_000_000
 
 
+def to_565_array(rgb):
+    """(h, w, 3) uint8 -> (h, w) uint16 RGB565. 배경·스프라이트를 미리 변환해 둘 때 쓴다 (WBS 1.5)."""
+    a = rgb[..., :3].astype(np.uint16)
+    return ((a[..., 0] & 0xF8) << 8) | ((a[..., 1] & 0xFC) << 3) | (a[..., 2] >> 3)
+
+
 def rgb_to_565(rgb):
-    """(h, w, 3) uint8 배열 -> ST7789에 그대로 보낼 big-endian RGB565 바이트."""
-    a = rgb.astype(np.uint16)
-    v = ((a[..., 0] & 0xF8) << 8) | ((a[..., 1] & 0xFC) << 3) | (a[..., 2] >> 3)
-    return v.astype(">u2").tobytes()
+    """(h, w, 3) uint8 배열 -> ST7789에 그대로 보낼 big-endian RGB565 바이트.
+    이미 변환된 (h, w) uint16 배열이면 바이트 순서만 맞춘다."""
+    if rgb.ndim == 2:
+        return rgb.astype(">u2").tobytes()
+    return to_565_array(rgb).astype(">u2").tobytes()
 
 
 def _as_rgb_array(frame):
-    """PIL Image 또는 numpy 배열을 (h, w, 3) uint8 배열로."""
+    """PIL Image 또는 numpy 배열을 (h, w, 3) uint8 배열로 (RGB565 (h, w) uint16 은 그대로)."""
     if isinstance(frame, np.ndarray):
-        return frame[..., :3]
+        return frame if frame.ndim == 2 else frame[..., :3]
     if frame.mode != "RGB":
         frame = frame.convert("RGB")
     return np.asarray(frame)
@@ -75,7 +82,8 @@ class Display:
         self.blit(frame, (0, 0))
 
     def blit(self, frame, pos=(0, 0)):
-        """frame 을 화면 (x, y) 위치에 전송. 화면 밖으로 나가는 부분은 잘라낸다."""
+        """frame 을 화면 (x, y) 위치에 전송. 화면 밖으로 나가는 부분은 잘라낸다.
+        frame : PIL Image, (h, w, 3) uint8 RGB, 또는 미리 변환한 (h, w) uint16 RGB565."""
         rgb = _as_rgb_array(frame)
         x, y = pos
         h, w = rgb.shape[:2]

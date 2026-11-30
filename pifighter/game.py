@@ -3,6 +3,7 @@
 판정 스레드(tick)  : 입력 읽기 -> P2 입력(CPU) -> Bout.tick -> 이벤트 처리
 렌더(render)       : 스냅샷 -> 배경 / 캐릭터 / 이펙트 / HUD 합성 -> 전송
 """
+from .dirty import DirtyPresenter
 from .display import Display
 from .engine import FixedTickLoop
 from .hud import HUD
@@ -84,7 +85,8 @@ class Game:
         self.fps.draw(img, d)
 
     def render(self, s, _n):
-        self.display.show(self.comp.compose(s))
+        # 합성은 매번 전체(0.5ms), 전송은 바뀐 영역만 (WBS 1.5)
+        self.presenter.present(self.comp.compose(s))
         self.fps.frame()
 
     # ----------------------------------------------------------
@@ -95,6 +97,7 @@ class Game:
             self.reader = InputReader()
         if own_display:
             self.display = Display()
+        self.presenter = DirtyPresenter(self.display)
         try:
             self.loop = FixedTickLoop(self.tick, self.render, self.snapshot)
             return self.loop.run(duration=duration).summary()
