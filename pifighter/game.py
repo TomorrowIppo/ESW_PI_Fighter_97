@@ -11,7 +11,8 @@ from .input import A, B, LEFT, RIGHT, HoldDetector, InputReader, InputState
 from .metrics import FpsCounter
 from .render import FrameComposer
 from .rounds import Bout
-from .view import FONT, collect_boxes, draw_boxes, draw_fighter_box, plain_background
+from .view import (FONT, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
+                   plain_background)
 
 QUIT_TICKS = 180      # A+B 3초 = 종료
 
@@ -76,12 +77,17 @@ class Game:
         draw_fighter_box(d, s["p2"])
 
     def _draw_effects(self, _img, d, s):
+        draw_projectiles(d, s["projectiles"])
         draw_boxes(d, s["boxes"])
 
     def _draw_ui(self, img, d, s):
         self.hud.draw(img, d, s)
-        if s["popup"]:
-            d.text((84, 60), s["popup"], font=FONT, fill=(255, 200, 0))
+        popup = s["popup"]
+        if s.get("super_flash"):
+            popup = "SUPER!"
+        if popup:
+            tw = d.textlength(popup, font=FONT)
+            d.text(((240 - tw) / 2, 60), popup, font=FONT, fill=(255, 200, 0))
         self.fps.draw(img, d)
 
     def render(self, s, _n):

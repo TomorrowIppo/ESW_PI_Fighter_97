@@ -7,8 +7,10 @@ from .combat import resolve
 from .engine import TICK_HZ
 from .fighter import STAGE_LEFT, STAGE_RIGHT, Fighter, load_character, push_apart
 from .input import InputState
+from .projectile import Projectile
 
 ROUND_SECONDS = 99
+SUPER_FREEZE = 40        # 초필살기 발동 순간 화면 정지 (틱)
 
 
 class Match:
@@ -22,6 +24,8 @@ class Match:
         self.winner = None
         self.time_left = ROUND_SECONDS * TICK_HZ   # 남은 틱 (0 이면 TIME OVER, WBS 3.2)
         self.hitstop = 0                           # 남은 히트스톱 틱 (양쪽 정지)
+        self.projectiles = []
+        self.super_flash = None                    # (발동한 쪽 1/2, 끝나는 틱)
         self._held_press = [frozenset(), frozenset()]   # 히트스톱 중 눌린 버튼 (풀린 뒤 반영)
 
     def tick(self, i1, i2):
@@ -41,12 +45,25 @@ class Match:
             self._held_press = [frozenset(), frozenset()]
         # 상대 상태는 둘 다 이번 틱 시작 시점 기준으로 보도록 미리 복사해 둔다
         o1, o2 = _View(p2), _View(p1)
+        for side, f in ((1, p1), (2, p2)):
+            f.projectile_alive = any(pr.side == side and pr.alive for pr in self.projectiles)
         p1.update(i1, o1)
         p2.update(i2, o2)
         push_apart(p1, p2)
-        self.last_hits = resolve(p1, p2)
+        for pr in self.projectiles:
+            pr.update()
+        for side, f in ((1, p1), (2, p2)):
+            if f.pending_spawn is not None:
+                self.projectiles.append(Projectile(f, f.pending_spawn, side))
+                f.pending_spawn = None
+        self.last_hits = resolve(p1, p2, self.projectiles)
+        self.projectiles = [pr for pr in self.projectiles if pr.alive]
         if self.last_hits:
             self.hitstop = max(h["hitstop"] for h in self.last_hits)
+        for side, f in ((1, p1), (2, p2)):
+            if any(e.startswith("super:") for e in f.events):
+                self.hitstop = max(self.hitstop, SUPER_FREEZE)   # 초필살기 발동 연출 정지
+                self.super_flash = (side, self.tick_no + SUPER_FREEZE)
         for f in (p1, p2):
             f.x = min(STAGE_RIGHT, max(STAGE_LEFT, f.x))
         push_apart(p1, p2)
@@ -74,6 +91,8 @@ class Match:
         self.hitstop = 0
         self._held_press = [frozenset(), frozenset()]
         self.last_hits = []
+        self.projectiles = []
+        self.super_flash = None
 
     @property
     def seconds_left(self):
@@ -85,7 +104,9 @@ class Match:
 
     def hud_snapshot(self):
         return {"p1": self.p1.snapshot(), "p2": self.p2.snapshot(),
-                "time": self.seconds_left, "tick": self.tick_no, "hitstop": self.hitstop}
+                "time": self.seconds_left, "tick": self.tick_no, "hitstop": self.hitstop,
+                "projectiles": [pr.snapshot() for pr in self.projectiles],
+                "super_flash": self.super_flash[0] if self.super_flash and self.tick_no < self.super_flash[1] else None}
 
 
 def _merge_press(inp, extra):

@@ -71,3 +71,17 @@ def draw_boxes(d, boxes):
             d.rectangle(r, outline=(0, 255, 0))
         else:
             d.rectangle(r, fill=(255, 0, 0), outline=(255, 255, 255))
+
+
+def draw_projectiles(d, projectiles):
+    """장풍 : 솔더 웨이브는 은색 납 덩어리, 브레이크포인트는 파란 빛 구슬 (스프라이트 전 임시)."""
+    for p in projectiles:
+        x0, y1 = p["x"] - p["w"] / 2.0, GROUND - p["y"]
+        y0 = y1 - p["h"]
+        r = (int(x0), int(y0), int(x0 + p["w"]), int(y1))
+        if p["freeze"]:
+            d.ellipse(r, fill=(90, 170, 255), outline=(220, 240, 255))
+        else:
+            d.ellipse(r, fill=(200, 200, 210), outline=(255, 180, 60))
+            tail = int(p["x"] - p["facing"] * (p["w"] / 2.0 + 6))
+            d.line((tail, (y0 + y1) // 2, int(p["x"]), (y0 + y1) // 2), fill=(255, 140, 40), width=2)
