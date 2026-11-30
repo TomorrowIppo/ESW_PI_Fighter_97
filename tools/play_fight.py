@@ -71,8 +71,11 @@ def main():
         hits = m.tick(i1, dummy_input(n, m.p2, m.p1))
         for h in hits:
             who = "P1>P2" if h["defender"] is m.p2 else "P2>P1"   # 때린 쪽 > 맞은 쪽
-            kind = "GUARD" if h["blocked"] else "HIT"
-            popup["text"] = "%s %s -%d" % (who, kind, h["damage"])
+            if h["clash"]:
+                kind, who = "CLASH", "P1=P2"
+            else:
+                kind = "GUARD" if h["blocked"] else ("COUNTER!" if h["counter"] else "HIT")
+            popup["text"] = "%s %s -%d" % (who, kind, h["damage"]) if not h["clash"] else "CLASH!"
             popup["until"] = n + 40
             print("tick %6d %s %s %s -%d  (HP P1 %d / P2 %d)" % (
                 n, who, kind, h["move"].name, h["damage"], m.p1.hp, m.p2.hp), flush=True)
@@ -108,7 +111,9 @@ def main():
         text, hs = snap[3], snap[4]
         hud.draw(img, d, hs)
         if text:
-            d.text((70, 60), text, font=FONT, fill=(255, 80, 80) if "HIT" in text else (80, 220, 255))
+            color = (255, 200, 0) if "COUNTER" in text or "CLASH" in text else (
+                (255, 80, 80) if "HIT" in text else (80, 220, 255))
+            d.text((70, 60), text, font=FONT, fill=color)
 
     comp.add("fighters", draw)
     comp.add("ui", draw_ui)

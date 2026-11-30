@@ -5,9 +5,10 @@
 """
 from .combat import resolve
 from .engine import TICK_HZ
+from .fighter import STAGE_LEFT, STAGE_RIGHT, Fighter, load_character, push_apart
+from .input import InputState
 
 ROUND_SECONDS = 99
-from .fighter import STAGE_LEFT, STAGE_RIGHT, Fighter, load_character, push_apart
 
 
 class Match:
@@ -18,15 +19,32 @@ class Match:
         self.last_hits = []
         self.winner = None
         self.time_left = ROUND_SECONDS * TICK_HZ   # 남은 틱 (0 이면 TIME OVER, WBS 3.2)
+        self.hitstop = 0                           # 남은 히트스톱 틱 (양쪽 정지)
+        self._held_press = [frozenset(), frozenset()]   # 히트스톱 중 눌린 버튼 (풀린 뒤 반영)
 
     def tick(self, i1, i2):
         p1, p2 = self.p1, self.p2
+        if self.hitstop > 0:
+            # 히트스톱 : 캐릭터·타이머 정지. 그 사이 누른 버튼은 모아 두었다가 풀릴 때 넣어 준다.
+            self.hitstop -= 1
+            self._held_press = [self._held_press[0] | i1.pressed, self._held_press[1] | i2.pressed]
+            for f in (p1, p2):
+                f.events = []
+            self.last_hits = []
+            self.tick_no += 1
+            return self.last_hits
+        if self._held_press[0] or self._held_press[1]:
+            i1 = _merge_press(i1, self._held_press[0])
+            i2 = _merge_press(i2, self._held_press[1])
+            self._held_press = [frozenset(), frozenset()]
         # 상대 상태는 둘 다 이번 틱 시작 시점 기준으로 보도록 미리 복사해 둔다
         o1, o2 = _View(p2), _View(p1)
         p1.update(i1, o1)
         p2.update(i2, o2)
         push_apart(p1, p2)
         self.last_hits = resolve(p1, p2)
+        if self.last_hits:
+            self.hitstop = max(h["hitstop"] for h in self.last_hits)
         for f in (p1, p2):
             f.x = min(STAGE_RIGHT, max(STAGE_LEFT, f.x))
         push_apart(p1, p2)
@@ -47,7 +65,12 @@ class Match:
 
     def hud_snapshot(self):
         return {"p1": self.p1.snapshot(), "p2": self.p2.snapshot(),
-                "time": self.seconds_left, "tick": self.tick_no}
+                "time": self.seconds_left, "tick": self.tick_no, "hitstop": self.hitstop}
+
+
+def _merge_press(inp, extra):
+    """히트스톱 동안 눌렸던 버튼을 이번 틱에 누른 것으로 합친다 (지금 떼었어도 한 번은 인정)."""
+    return InputState(inp.tick, inp.held | extra, inp.pressed | extra, inp.released)
 
 
 class _View:
