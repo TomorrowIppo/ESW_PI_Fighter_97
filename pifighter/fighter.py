@@ -33,6 +33,7 @@ STATES = (IDLE, WALK, JUMP, CROUCH, ATTACK, GUARD, HIT, DOWN)
 # 공격 구간
 STARTUP, ACTIVE, RECOVERY = "startup", "active", "recovery"
 
+GAUGE_MAX = 100                        # 필살 게이지 최대치 (MAX 시 초필살기, WBS 2.6)
 STAGE_LEFT, STAGE_RIGHT = 12, 228      # 캐릭터 중심 x 가 움직일 수 있는 범위
 DATA_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "characters")
 
@@ -81,6 +82,7 @@ class Fighter:
         self.moves = {k: Move(k, **v) for k, v in data.get("moves", {}).items()}
         self.max_hp = data["hp"]
         self.hp = self.max_hp
+        self.gauge = 0
         self.x = float(x)
         self.y = 0.0                   # 땅 위 높이 (0 = 땅)
         self.vx = 0.0
@@ -133,6 +135,9 @@ class Fighter:
         self.vx = 0.0
         self._enter(ATTACK)
         self.events.append("attack:" + name)
+
+    def add_gauge(self, amount):
+        self.gauge = min(GAUGE_MAX, self.gauge + amount)
 
     def take_hit(self, stun_ticks, knockdown=False):
         """피격 처리 (2.2에서 호출). 데미지 계산은 판정 쪽에서."""
@@ -239,8 +244,9 @@ class Fighter:
 
     # ------------------------------------------------------------ 렌더용
     def snapshot(self):
-        return {"name": self.name, "x": self.x, "y": self.y, "facing": self.facing,
+        return {"name": self.name, "name_en": self.data.get("name_en", self.name), "x": self.x, "y": self.y, "facing": self.facing,
                 "state": self.state, "t": self.t, "hp": self.hp, "max_hp": self.max_hp,
+                "gauge": self.gauge,
                 "crouching": self.crouching, "phase": self.attack_phase,
                 "move": self.move.name if self.move else None,
                 "width": self.data["width"],

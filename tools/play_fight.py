@@ -21,6 +21,7 @@ from play_state import FONT, GROUND, background, draw_fighter  # noqa: E402
 from pifighter.combat import hitbox, hurtbox  # noqa: E402
 from pifighter.display import Display  # noqa: E402
 from pifighter.engine import FixedTickLoop  # noqa: E402
+from pifighter.hud import HUD  # noqa: E402
 from pifighter.input import DOWN, LEFT, RIGHT, HoldDetector, InputReader, InputState  # noqa: E402
 from pifighter.match import Match  # noqa: E402
 from pifighter.metrics import FpsCounter  # noqa: E402
@@ -58,7 +59,8 @@ def main():
 
     m = Match()
     reader = InputReader()
-    fps = FpsCounter()
+    fps = FpsCounter(pos=(104, 226), label="")
+    hud = HUD()
     comp = FrameComposer(background())
     quit_hold = HoldDetector()
     popup = {"text": "", "until": -1}
@@ -82,14 +84,15 @@ def main():
             loop.stop()
 
     def snapshot():
-        s1, s2 = m.snapshot()
+        hs = m.hud_snapshot()
+        s1, s2 = hs["p1"], hs["p2"]
         boxes = [] if a.no_boxes else [
             ("hurt", hurtbox(m.p1)), ("hurt", hurtbox(m.p2)),
             ("hit", hitbox(m.p1)), ("hit", hitbox(m.p2))]
-        return s1, s2, boxes, popup["text"] if m.tick_no < popup["until"] else ""
+        return s1, s2, boxes, popup["text"] if m.tick_no < popup["until"] else "", hs
 
     def draw(_img, d, snap):
-        s1, s2, boxes, text = snap
+        s1, s2, boxes, text, _ = snap
         draw_fighter(d, s1, "P1")
         draw_fighter(d, s2, "P2")
         for kind, b in boxes:
@@ -101,21 +104,14 @@ def main():
             else:
                 d.rectangle(r, fill=(255, 0, 0), outline=(255, 255, 255))
 
-    def hud(_img, d, snap):
-        s1, s2, _, text = snap
-        for s, x0, x1 in ((s1, 6, 110), (s2, 130, 234)):
-            w = int((x1 - x0 - 2) * s["hp"] / s["max_hp"])
-            d.rectangle((x0, 8, x1, 18), outline=(255, 255, 255))
-            if s is s1:
-                d.rectangle((x0 + 1, 9, x0 + 1 + w, 17), fill=(255, 220, 0))
-            else:
-                d.rectangle((x1 - 1 - w, 9, x1 - 1, 17), fill=(255, 220, 0))
-            d.text((x0, 20), "%d" % s["hp"], font=FONT, fill=(255, 255, 255))
+    def draw_ui(img, d, snap):
+        text, hs = snap[3], snap[4]
+        hud.draw(img, d, hs)
         if text:
             d.text((70, 60), text, font=FONT, fill=(255, 80, 80) if "HIT" in text else (80, 220, 255))
 
     comp.add("fighters", draw)
-    comp.add("ui", hud)
+    comp.add("ui", draw_ui)
     comp.add("ui", fps.draw)
     print("판정 확인 시작 (%.0f초). A+B 2초 누르면 종료." % a.secs, flush=True)
     with Display() as disp:

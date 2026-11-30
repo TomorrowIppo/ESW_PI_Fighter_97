@@ -4,6 +4,9 @@
 라운드·타이머·HUD 는 WBS 3.1/3.2 에서 이 위에 얹는다.
 """
 from .combat import resolve
+from .engine import TICK_HZ
+
+ROUND_SECONDS = 99
 from .fighter import STAGE_LEFT, STAGE_RIGHT, Fighter, load_character, push_apart
 
 
@@ -14,6 +17,7 @@ class Match:
         self.tick_no = 0
         self.last_hits = []
         self.winner = None
+        self.time_left = ROUND_SECONDS * TICK_HZ   # 남은 틱 (0 이면 TIME OVER, WBS 3.2)
 
     def tick(self, i1, i2):
         p1, p2 = self.p1, self.p2
@@ -26,13 +30,24 @@ class Match:
         for f in (p1, p2):
             f.x = min(STAGE_RIGHT, max(STAGE_LEFT, f.x))
         push_apart(p1, p2)
+        if self.time_left > 0 and self.winner is None:
+            self.time_left -= 1
         if self.winner is None and (p1.hp == 0 or p2.hp == 0):
             self.winner = 0 if p1.hp == p2.hp else (1 if p2.hp == 0 else 2)
         self.tick_no += 1
         return self.last_hits
 
+    @property
+    def seconds_left(self):
+        """화면 표시용 남은 초 (올림 : 99.0~98.01초 동안 99)."""
+        return -(-self.time_left // TICK_HZ)
+
     def snapshot(self):
         return self.p1.snapshot(), self.p2.snapshot()
+
+    def hud_snapshot(self):
+        return {"p1": self.p1.snapshot(), "p2": self.p2.snapshot(),
+                "time": self.seconds_left, "tick": self.tick_no}
 
 
 class _View:

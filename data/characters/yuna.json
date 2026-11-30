@@ -1,6 +1,7 @@
 {
   "name": "디버거 유나",
   "id": "yuna",
+  "name_en": "YUNA",
   "type": "speed",
   "hp": 900,
   "walk_forward": 2.2,

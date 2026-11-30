@@ -15,6 +15,11 @@ from .fighter import ACTIVE, DOWN, JUMP
 
 GUARD_PUSH_MULT = 1.5      # 가드하면 맞을 때보다 더 밀려남
 
+# 필살 게이지 충전 (데미지 대비 비율). 맞힌 쪽이 더 많이, 맞은 쪽도 조금 찬다.
+GAUGE_ON_HIT = 1 / 6.0
+GAUGE_ON_BEING_HIT = 1 / 10.0
+GAUGE_ON_BLOCK = 1 / 12.0  # 가드시킨 쪽 / 가드한 쪽 모두 (원래 데미지 기준)
+
 
 def hurtbox(f):
     w = f.data["width"]
@@ -72,10 +77,14 @@ def apply(result):
     a.move_hit = True
     d.hp = max(0, d.hp - result["damage"])
     if result["blocked"]:
+        a.add_gauge(int(mv.damage * GAUGE_ON_BLOCK))
+        d.add_gauge(int(mv.damage * GAUGE_ON_BLOCK))
         d.block(mv.blockstun)
         push = mv.push * GUARD_PUSH_MULT
         d.events.append("block:%s:%d" % (mv.name, result["damage"]))
     else:
+        a.add_gauge(int(mv.damage * GAUGE_ON_HIT))
+        d.add_gauge(int(mv.damage * GAUGE_ON_BEING_HIT))
         d.take_hit(mv.hitstun, knockdown=mv.knockdown or d.hp == 0 or not d.grounded)
         push = mv.push
         d.events.append("hit:%s:%d" % (mv.name, result["damage"]))
