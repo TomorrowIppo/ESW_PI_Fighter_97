@@ -58,6 +58,7 @@ class HUD:
         self.f_timer = _font(20)
         self.f_name = _font(10)
         self.f_small = _font(9)
+        self.f_banner = _font(28)
         # 플레이어별 잔상 상태 : [표시 중인 잔상 비율, 마지막으로 체력이 줄어든 틱, 이전 체력]
         self._trail = {1: [1.0, -999, None], 2: [1.0, -999, None]}
 
@@ -143,6 +144,29 @@ class HUD:
         else:
             d.text((label_x, y0 - 2), "%d" % int(ratio * 100), font=self.f_small, fill=(150, 170, 220))
 
+    def draw_wins(self, d, wins):
+        """라운드 승리 표시 : 체력 바 아래 타이머 쪽에 동그라미 (WBS 3.2)."""
+        for side, n in ((1, wins[0]), (2, wins[1])):
+            for i in range(2):
+                if side == 1:
+                    cx = 3 + self.BAR_W - 6 - i * 12
+                else:
+                    cx = W - 3 - self.BAR_W + 6 + i * 12
+                on = i < n
+                d.ellipse((cx - 4, 20, cx + 4, 28), outline=WHITE,
+                          fill=(255, 200, 0) if on else (40, 40, 40))
+
+    def draw_banner(self, d, text, tick):
+        if not text:
+            return
+        tw = d.textlength(text, font=self.f_banner)
+        x, y = (W - tw) / 2, 92
+        color = (255, 60, 40) if text in ("K.O.", "DOUBLE K.O.") else (
+            (255, 220, 0) if text in ("FIGHT!", "TIME OVER") else WHITE)
+        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-2, -2), (2, 2), (-2, 2), (2, -2)):
+            d.text((x + dx, y + dy), text, font=self.f_banner, fill=BLACK)
+        d.text((x, y), text, font=self.f_banner, fill=color)
+
     def draw(self, _img, d, snap):
         tick = snap.get("tick", 0)
         self.draw_hp(d, 1, snap["p1"], tick)
@@ -150,3 +174,6 @@ class HUD:
         self.draw_timer(d, snap.get("time", 99))
         self.draw_gauge(d, 1, snap["p1"], tick)
         self.draw_gauge(d, 2, snap["p2"], tick)
+        if "wins" in snap:
+            self.draw_wins(d, snap["wins"])
+        self.draw_banner(d, snap.get("banner"), tick)

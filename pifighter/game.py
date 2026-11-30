@@ -1,0 +1,105 @@
+"""게임 본체 : 고정 틱 루프 + 입력 + 라운드 + 화면을 묶는다.
+
+판정 스레드(tick)  : 입력 읽기 -> P2 입력(CPU) -> Bout.tick -> 이벤트 처리
+렌더(render)       : 스냅샷 -> 배경 / 캐릭터 / 이펙트 / HUD 합성 -> 전송
+"""
+from .display import Display
+from .engine import FixedTickLoop
+from .hud import HUD
+from .input import A, B, LEFT, RIGHT, HoldDetector, InputReader, InputState
+from .metrics import FpsCounter
+from .render import FrameComposer
+from .rounds import Bout
+from .view import FONT, collect_boxes, draw_boxes, draw_fighter_box, plain_background
+
+QUIT_TICKS = 180      # A+B 3초 = 종료
+
+
+def idle_cpu(n, me, opp):
+    """CPU 자리 표시 (4.1 전) : 가끔 다가와 펀치."""
+    c = n % 150
+    held, pressed = set(), set()
+    if c < 60 and abs(me.x - opp.x) > 44:
+        held.add(RIGHT if me.facing > 0 else LEFT)
+    if c == 90:
+        pressed.add(A)
+    held |= pressed
+    return InputState(n, frozenset(held), frozenset(pressed), frozenset())
+
+
+class Game:
+    def __init__(self, p1="kangcheol", p2="yuna", show_boxes=False, show_fps=True,
+                 reader=None, display=None, cpu=None):
+        self.bout = Bout(p1, p2)
+        self.reader = reader
+        self.display = display
+        self.cpu = cpu or idle_cpu
+        self.show_boxes = show_boxes
+        self.fps = FpsCounter(pos=(104, 226), label="", enabled=show_fps)
+        self.hud = HUD()
+        self.comp = FrameComposer(plain_background())
+        self.comp.add("fighters", self._draw_fighters)
+        self.comp.add("effects", self._draw_effects)
+        self.comp.add("ui", self._draw_ui)
+        self.quit_hold = HoldDetector((A, B), ticks=QUIT_TICKS)
+        self.loop = None
+        self.popup = None          # (글자, 사라질 틱)
+
+    # ---------------------------------------------------------- 판정 스레드
+    def tick(self, n):
+        i1 = self.reader.poll()
+        m = self.bout.match
+        i2 = self.cpu(n, m.p2, m.p1)
+        hits = self.bout.tick(i1, i2)
+        for h in hits:
+            if h["clash"]:
+                text = "CLASH!"
+            elif h["counter"]:
+                text = "COUNTER!"
+            else:
+                text = None
+            if text:
+                self.popup = (text, n + 45)
+        if self.quit_hold.update(i1):
+            self.loop.stop()
+
+    def snapshot(self):
+        s = self.bout.hud_snapshot()
+        s["boxes"] = collect_boxes(self.bout.match) if self.show_boxes else []
+        s["popup"] = self.popup[0] if self.popup and s["tick"] < self.popup[1] else None
+        return s
+
+    # ---------------------------------------------------------- 렌더
+    def _draw_fighters(self, _img, d, s):
+        draw_fighter_box(d, s["p1"])
+        draw_fighter_box(d, s["p2"])
+
+    def _draw_effects(self, _img, d, s):
+        draw_boxes(d, s["boxes"])
+
+    def _draw_ui(self, img, d, s):
+        self.hud.draw(img, d, s)
+        if s["popup"]:
+            d.text((84, 60), s["popup"], font=FONT, fill=(255, 200, 0))
+        self.fps.draw(img, d)
+
+    def render(self, s, _n):
+        self.display.show(self.comp.compose(s))
+        self.fps.frame()
+
+    # ----------------------------------------------------------
+    def run(self, duration=None):
+        own_reader = self.reader is None
+        own_display = self.display is None
+        if own_reader:
+            self.reader = InputReader()
+        if own_display:
+            self.display = Display()
+        try:
+            self.loop = FixedTickLoop(self.tick, self.render, self.snapshot)
+            return self.loop.run(duration=duration).summary()
+        finally:
+            if own_reader:
+                self.reader.close()
+            if own_display:
+                self.display.close()

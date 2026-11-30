@@ -116,6 +116,13 @@ gantt
 - [FPS 벤치마크](bench/README.md)
 - [프레임 데이터](docs/frame_data.md)
 
+## 실행
+
+```bash
+python3 main.py            # P1 = 본넷 조작, P2 = CPU, A+B 3초 = 종료
+python3 main.py --boxes    # 판정 박스 표시
+```
+
 ## 엔진 검증
 
 ```bash
