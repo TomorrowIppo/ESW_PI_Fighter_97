@@ -42,8 +42,8 @@ GAUGE_ON_BLOCK = 1 / 12.0  # 가드시킨 쪽 / 가드한 쪽 모두 (원래 데
 def hurtbox(f):
     w = f.data["width"]
     h = f.data["crouch_height"] if f.crouching else f.data["height"]
-    if f.state == DOWN:
-        return None                    # 쓰러진 동안은 맞지 않음
+    if f.state == DOWN or f.invincible:
+        return None                    # 쓰러진 동안·무적 구간은 맞지 않음
     return (f.x - w / 2.0, f.y, f.x + w / 2.0, f.y + h)
 
 
