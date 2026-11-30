@@ -4,8 +4,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from pifighter.input import (A, B, DOWN, LEFT, RIGHT, UP, InputReader,  # noqa: E402
-                             ScriptBackend)
+from pifighter.input import (A, B, DOWN, LEFT, RIGHT, UP, HoldDetector,  # noqa: E402
+                             InputReader, ScriptBackend)
 
 
 def run(frames, debounce=1):
@@ -41,6 +41,15 @@ class InputTest(unittest.TestCase):
         st = run([[A, B, RIGHT]])
         self.assertTrue(st[0].pressed_any(A) and st[0].pressed_any(B))
         self.assertEqual(st[0].direction, (1, 0))
+
+    def test_hold_detector_tolerates_dropouts(self):
+        frames = ([[A, B]] * 50 + [[A]] * 3) * 3   # 50틱마다 3틱씩 B가 떨어짐
+        det = HoldDetector(ticks=120, grace=6)
+        done = [det.update(s) for s in run(frames)]
+        self.assertTrue(any(done))
+        det = HoldDetector(ticks=120, grace=6)
+        done = [det.update(s) for s in run([[A, B]] * 60 + [[]] * 10 + [[A, B]] * 60)]
+        self.assertFalse(any(done))                 # 길게 떼면 처음부터 다시
 
 
 if __name__ == "__main__":

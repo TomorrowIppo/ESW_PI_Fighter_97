@@ -1,0 +1,22 @@
+{
+  "name": "디버거 유나",
+  "id": "yuna",
+  "type": "speed",
+  "hp": 900,
+  "walk_forward": 2.2,
+  "walk_back": 1.6,
+  "jump_vy": 6.4,
+  "jump_vx": 2.2,
+  "gravity": 0.34,
+  "width": 24,
+  "height": 60,
+  "crouch_height": 38,
+  "down_ticks": 45,
+  "wakeup_ticks": 16,
+  "moves": {
+    "punch":        {"startup": 3, "active": 2, "recovery": 8},
+    "kick":         {"startup": 5, "active": 3, "recovery": 11},
+    "crouch_punch": {"startup": 3, "active": 2, "recovery": 7},
+    "crouch_kick":  {"startup": 6, "active": 3, "recovery": 12}
+  }
+}

@@ -4,7 +4,7 @@
 60Hz 고정 틱 루프에서 매 틱 입력을 읽고, 화면에 지금 누른 버튼·방향과
 버튼별 누른 횟수를 띄운다. 콘솔에는 누름/뗌 이벤트를 틱 번호와 함께 찍는다.
 
-    python3 tools/check_input.py               # 60초 동안 (CENTER 3초 길게 누르면 종료)
+    python3 tools/check_input.py               # 60초 동안 (A+B 2초 누르면 종료)
     python3 tools/check_input.py --secs 30 --debounce 2
 
 확인 방법 : A를 정해진 횟수(예 20번) 빠르게 연타한 뒤 화면 카운트가 같은지 본다.
@@ -22,7 +22,7 @@ from PIL import ImageFont  # noqa: E402
 from pifighter.display import Display  # noqa: E402
 from pifighter.engine import FixedTickLoop  # noqa: E402
 from pifighter.input import (A, B, BUTTONS, CENTER, DOWN, LEFT, RIGHT, UP,  # noqa: E402
-                             InputReader)
+                             HoldDetector, InputReader)
 from pifighter.render import FrameComposer  # noqa: E402
 
 try:
@@ -42,7 +42,7 @@ class InputCheck:
         self.down_at = {}
         self.min_len = {b: None for b in BUTTONS}
         self.poll_ms = []
-        self.center_hold = 0
+        self.quit_hold = HoldDetector()     # A+B 2초 = 종료
         self.quit = False
         self.st = reader.state
 
@@ -61,8 +61,7 @@ class InputCheck:
             print("tick %6d  +%-18s -%-18s held=%s dir=%s" % (
                 n, ",".join(sorted(st.pressed)), ",".join(sorted(st.released)),
                 ",".join(sorted(st.held)) or "-", ARROW[st.numpad()]), flush=True)
-        self.center_hold = self.center_hold + 1 if st.is_held(CENTER) else 0
-        if self.center_hold >= 180:
+        if self.quit_hold.update(st):
             self.quit = True
         self.st = st
 
@@ -87,7 +86,7 @@ class InputCheck:
                          for b in (UP, DOWN, LEFT, RIGHT, CENTER))
         d.text((8, y), line, font=FONT, fill=(255, 255, 255))
         d.text((8, y + 20), "A %d   B %d" % (counts[A], counts[B]), font=FONT, fill=(255, 255, 255))
-        d.text((8, 222), "hold CENTER 3s to quit", font=FONT, fill=(150, 150, 150))
+        d.text((8, 222), "hold A+B 2s to quit", font=FONT, fill=(150, 150, 150))
 
 
 def main():
@@ -100,7 +99,7 @@ def main():
     chk = InputCheck(reader)
     comp = FrameComposer()
     comp.add("ui", chk.draw)
-    print("입력 확인 시작 (%.0f초, debounce=%d). CENTER 3초 누르면 종료." % (a.secs, a.debounce),
+    print("입력 확인 시작 (%.0f초, debounce=%d). A+B 2초 누르면 종료." % (a.secs, a.debounce),
           flush=True)
     with Display() as disp:
         loop = None
