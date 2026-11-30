@@ -141,3 +141,24 @@ class FighterTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrameDataTest(unittest.TestCase):
+    def test_all_characters_valid(self):
+        from pifighter.fighter import list_characters
+        for cid in list_characters():
+            load_character(cid)
+
+    def test_validation_catches_errors(self):
+        from pifighter.fighter import validate_character
+        data = load_character("kangcheol")
+        data["moves"]["punch"]["startup"] = 0
+        del data["moves"]["kick"]["hitstun"]
+        with self.assertRaises(ValueError) as cm:
+            validate_character(data, "t")
+        self.assertIn("punch.startup", str(cm.exception))
+        self.assertIn("kick.hitstun", str(cm.exception))
+
+    def test_advantage(self):
+        f = Fighter(load_character("kangcheol"), x=0)
+        self.assertEqual(f.moves["punch"].advantage(), (4, 0))   # 16 - (2 + 10), 12 - 12
