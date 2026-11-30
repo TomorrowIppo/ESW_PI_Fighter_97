@@ -15,7 +15,9 @@ class Match:
     def __init__(self, p1="kangcheol", p2="yuna", x1=70, x2=170):
         self.p1 = Fighter(load_character(p1), x=x1, facing=1)
         self.p2 = Fighter(load_character(p2), x=x2, facing=-1)
+        self.start_x = (x1, x2)
         self.tick_no = 0
+        self.time_over = False
         self.last_hits = []
         self.winner = None
         self.time_left = ROUND_SECONDS * TICK_HZ   # 남은 틱 (0 이면 TIME OVER, WBS 3.2)
@@ -52,8 +54,26 @@ class Match:
             self.time_left -= 1
         if self.winner is None and (p1.hp == 0 or p2.hp == 0):
             self.winner = 0 if p1.hp == p2.hp else (1 if p2.hp == 0 else 2)
+        elif self.winner is None and self.time_left == 0:
+            # TIME OVER : 남은 체력 비율이 높은 쪽 승리 (캐릭터마다 최대 체력이 달라 비율로 비교)
+            self.time_over = True
+            r1, r2 = p1.hp * p2.max_hp, p2.hp * p1.max_hp
+            self.winner = 0 if r1 == r2 else (1 if r1 > r2 else 2)
         self.tick_no += 1
         return self.last_hits
+
+    def reset_round(self):
+        """다음 라운드 : 위치·체력·상태 초기화. 필살 게이지는 이어진다."""
+        for f, x, facing in ((self.p1, self.start_x[0], 1), (self.p2, self.start_x[1], -1)):
+            gauge = f.gauge
+            f.__init__(f.data, x=x, facing=facing)
+            f.gauge = gauge
+        self.time_left = ROUND_SECONDS * TICK_HZ
+        self.winner = None
+        self.time_over = False
+        self.hitstop = 0
+        self._held_press = [frozenset(), frozenset()]
+        self.last_hits = []
 
     @property
     def seconds_left(self):
