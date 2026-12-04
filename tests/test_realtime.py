@@ -22,8 +22,8 @@ class RealtimeTest(unittest.TestCase):
     def tearDown(self):
         os.unlink(self.tmp.name)
 
-    def at(self, *dt):
-        return deadline_info(datetime.datetime(*dt, tzinfo=KST), path=self.tmp.name)
+    def at(self, *dt, submitted=None):
+        return deadline_info(datetime.datetime(*dt, tzinfo=KST), path=self.tmp.name, submitted=submitted)
 
     def test_boss_grows_as_deadline_nears(self):
         far = self.at(2026, 12, 1, 0, 0)
@@ -40,6 +40,20 @@ class RealtimeTest(unittest.TestCase):
         self.assertTrue(late["overdue"])
         self.assertEqual(late["text"], "OVERDUE!")
         self.assertEqual((late["hp_mult"], late["dmg_mult"]), (1.7, 1.4))
+
+    def test_submitting_weakens_boss(self):
+        before = self.at(2026, 12, 5, 22, 0)
+        on_time = self.at(2026, 12, 5, 22, 0, submitted=datetime.datetime(2026, 12, 5, 21, 30, tzinfo=KST))
+        self.assertEqual(on_time["state"], "on_time")
+        self.assertLess(on_time["hp_mult"], 1.0)
+        self.assertLess(on_time["hp_mult"], before["hp_mult"])
+        self.assertEqual(on_time["text"], "SUBMITTED ON TIME!")
+        # 마감 뒤에도 제때 낸 기록이면 계속 약함
+        self.assertEqual(self.at(2026, 12, 7, 0, 0, submitted=datetime.datetime(
+            2026, 12, 5, 21, 30, tzinfo=KST))["state"], "on_time")
+        late = self.at(2026, 12, 6, 2, 0, submitted=datetime.datetime(2026, 12, 6, 1, 0, tzinfo=KST))
+        self.assertEqual(late["state"], "late")
+        self.assertLess(late["hp_mult"], self.at(2026, 12, 6, 2, 0)["hp_mult"])   # 늦게라도 내면 OVERDUE 보단 약함
 
     def test_overclock_mult(self):
         self.assertEqual(overclock_mult(None), 1.0)
