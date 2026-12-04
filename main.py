@@ -19,6 +19,7 @@ from pifighter.game import Game
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--vs", action="store_true", help="아케이드 없이 바로 대전")
+    ap.add_argument("--no-phone", action="store_true", help="폰 2P 컨트롤러 서버 끄기")
     ap.add_argument("--p1", default="kangcheol")
     ap.add_argument("--p2", default="yuna")
     ap.add_argument("--boxes", action="store_true", help="판정 박스 표시")
@@ -30,7 +31,10 @@ def main():
     a = ap.parse_args()
     if not (a.vs or a.record or a.replay):
         from pifighter.arcade import ArcadeRunner
-        stats = ArcadeRunner(show_fps=not a.no_fps, show_boxes=a.boxes).run(duration=a.secs)
+        runner = ArcadeRunner(show_fps=not a.no_fps, show_boxes=a.boxes, phone_port=0 if a.no_phone else 8000)
+        if runner.server is not None:
+            print("폰 2P 컨트롤러 :", runner.server.url())
+        stats = runner.run(duration=a.secs)
         print("로직 %.2f틱/초, 화면 %.1fFPS, 틱 지연 p99 %.2fms" % (
             stats["tick_hz"], stats["fps"], stats["tick_late_p99_ms"]))
         return 0

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>PI FIGHTER '97 2P</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #14102a; color: #fff; font-family: sans-serif;
+               touch-action: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+  #top { text-align: center; padding: 8px; font-weight: bold; letter-spacing: 1px; }
+  #st { font-size: 12px; color: #ffcc40; }
+  #wrap { display: flex; justify-content: space-between; align-items: center; height: calc(100% - 60px); padding: 0 6vw; }
+  #stick { width: 44vmin; height: 44vmin; border-radius: 50%; background: #2a2450; border: 3px solid #5a50a0; position: relative; }
+  #knob { width: 40%; height: 40%; border-radius: 50%; background: #c8c0ff; position: absolute; left: 30%; top: 30%; }
+  #btns { display: flex; gap: 5vmin; }
+  .b { width: 22vmin; height: 22vmin; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+       font-size: 8vmin; font-weight: bold; border: 3px solid #000; }
+  #A { background: #e04040; } #B { background: #3070e0; margin-top: 10vmin; }
+  .on { filter: brightness(1.6); transform: scale(0.94); }
+</style>
+</head>
+<body>
+<div id="top">PI FIGHTER '97 &middot; 2P <div id="st">연결 중...</div></div>
+<div id="wrap">
+  <div id="stick"><div id="knob"></div></div>
+  <div id="btns"><div class="b" id="B">B</div><div class="b" id="A">A</div></div>
+</div>
+<script>
+  const st = document.getElementById("st");
+  let ws, dirs = new Set(), btn = new Set(), last = "";
+  function connect() {
+    ws = new WebSocket("ws://" + location.host + "/ws");
+    ws.onopen = () => { st.textContent = "연결됨 - 2P 준비 완료"; send(true); };
+    ws.onclose = () => { st.textContent = "끊김 - 다시 연결 중..."; setTimeout(connect, 1000); };
+  }
+  function send(force) {
+    const msg = [...dirs, ...btn].join(",");
+    if ((force || msg !== last) && ws && ws.readyState === 1) { ws.send(msg); last = msg; }
+  }
+  // 조이스틱 : 가운데에서의 방향으로 8방향
+  const stick = document.getElementById("stick"), knob = document.getElementById("knob");
+  let stickId = null;
+  function moveStick(t) {
+    const r = stick.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const dist = Math.hypot(dx, dy), max = r.width * 0.3;
+    dirs = new Set();
+    if (dist > r.width * 0.12) {
+      const a = Math.atan2(dy, dx) * 180 / Math.PI;     // 0 = 오른쪽, 90 = 아래
+      if (a > -67.5 && a < 67.5) dirs.add("R");
+      if (a > 112.5 || a < -112.5) dirs.add("L");
+      if (a > 22.5 && a < 157.5) dirs.add("D");
+      if (a < -22.5 && a > -157.5) dirs.add("U");
+    }
+    const k = Math.min(1, max / Math.max(dist, 1));
+    knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    send();
+  }
+  stick.addEventListener("touchstart", e => { stickId = e.changedTouches[0].identifier; moveStick(e.changedTouches[0]); e.preventDefault(); });
+  stick.addEventListener("touchmove", e => { for (const t of e.changedTouches) if (t.identifier === stickId) moveStick(t); e.preventDefault(); });
+  const endStick = e => { for (const t of e.changedTouches) if (t.identifier === stickId) { stickId = null; dirs = new Set(); knob.style.transform = ""; send(); } };
+  stick.addEventListener("touchend", endStick); stick.addEventListener("touchcancel", endStick);
+  for (const id of ["A", "B"]) {
+    const el = document.getElementById(id);
+    el.addEventListener("touchstart", e => { btn.add(id); el.classList.add("on"); send(); e.preventDefault(); });
+    const up = e => { btn.delete(id); el.classList.remove("on"); send(); e.preventDefault(); };
+    el.addEventListener("touchend", up); el.addEventListener("touchcancel", up);
+  }
+  connect();
+</script>
+</body>
+</html>
