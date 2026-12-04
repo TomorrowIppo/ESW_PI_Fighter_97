@@ -304,6 +304,20 @@ def effects():
         items.append(("solder%d" % i, blob(i, False)))
         items.append(("breakpoint%d" % i, blob(i, True)))
 
+    def fbomb(i, size=28):                               # 보스 F 학점 폭격 : 빨간 F 성적표
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.polygon([(6, 3 + i), (22, 1), (24, 23 - i), (4, 25)], fill=(250, 246, 230, 255), outline=OUTLINE)
+        d.line((10, 7, 10, 20), fill=(220, 30, 30, 255), width=3)
+        d.line((10, 7, 18, 7), fill=(220, 30, 30, 255), width=3)
+        d.line((10, 13, 16, 13), fill=(220, 30, 30, 255), width=3)
+        for k in range(3):
+            d.line((4 + k * 8, 0, 4 + k * 8 - 2, -4 + i * 2), fill=(255, 120, 40, 255))
+        return img
+
+    for i in range(2):
+        items.append(("fbomb%d" % i, fbomb(i)))
+
     width = 240
     x = y = row_h = 0
     places = []
@@ -321,6 +335,215 @@ def effects():
     return sheet, meta
 
 
+# ---------------------------------------------------------------- 보스 (WBS 5.3)
+BW, BH = 80, 96
+B_ANCHOR = (40, 95)
+BOSS_POSES = {
+    # hands : 시계 바늘 (분, 시 각도), arm_f/arm_b : 앞/뒤 팔 각도(도), leg : 다리 벌림, pend : 진자 각도(None = 없음)
+    "b_idle0": dict(hands=(-60, 30), arm_f=110, arm_b=70, leg=(0, 0), tilt=0, glow=False, pend=None),
+    "b_idle1": dict(hands=(-54, 32), arm_f=105, arm_b=75, leg=(0, 0), tilt=0, glow=False, pend=None),
+    "b_walk0": dict(hands=(-50, 34), arm_f=95, arm_b=85, leg=(5, -5), tilt=2, glow=False, pend=None),
+    "b_walk1": dict(hands=(-44, 36), arm_f=85, arm_b=95, leg=(-5, 5), tilt=2, glow=False, pend=None),
+    "b_punch_s": dict(hands=(-90, 30), arm_f=200, arm_b=80, leg=(4, -4), tilt=-4, glow=False, pend=None),
+    "b_punch_a": dict(hands=(0, 30), arm_f=0, arm_b=110, leg=(6, -6), tilt=8, glow=False, pend=None, blade=True),
+    "b_punch_r": dict(hands=(-20, 30), arm_f=40, arm_b=100, leg=(4, -4), tilt=4, glow=False, pend=None),
+    "b_kick_s": dict(hands=(-60, 30), arm_f=120, arm_b=60, leg=(0, 0), tilt=-2, glow=False, pend=150),
+    "b_kick_a": dict(hands=(-60, 30), arm_f=130, arm_b=50, leg=(0, 0), tilt=-6, glow=False, pend=20),
+    "b_kick_r": dict(hands=(-60, 30), arm_f=120, arm_b=60, leg=(0, 0), tilt=-2, glow=False, pend=80),
+    "b_guard": dict(hands=(-90, 0), arm_f=-60, arm_b=-110, leg=(0, 0), tilt=-4, glow=False, pend=None),
+    "b_hit0": dict(hands=(120, 200), arm_f=170, arm_b=200, leg=(4, -2), tilt=-12, glow=False, pend=None),
+    "b_hit1": dict(hands=(150, 220), arm_f=190, arm_b=220, leg=(6, -4), tilt=-18, glow=False, pend=None),
+    "b_cast0": dict(hands=(-90, -90), arm_f=-50, arm_b=-130, leg=(5, -5), tilt=0, glow=True, pend=None),
+    "b_cast1": dict(hands=(-90, -90), arm_f=-40, arm_b=-140, leg=(6, -6), tilt=0, glow=True, pend=None),
+    "b_bomb": dict(hands=(-90, 90), arm_f=-80, arm_b=100, leg=(0, 0), tilt=2, glow=True, pend=None),
+}
+BOSS_ANIMS = {
+    "idle": ["b_idle0", "b_idle0", "b_idle1", "b_idle1"], "walk": ["b_walk0", "b_walk1", "b_walk0", "b_walk1"],
+    "punch": ["b_punch_s", "b_punch_a", "b_punch_r"], "kick": ["b_kick_s", "b_kick_a", "b_kick_r"],
+    "crouch": ["b_idle0"], "crouch_punch": ["b_punch_s", "b_punch_a", "b_punch_r"],
+    "crouch_kick": ["b_kick_s", "b_kick_a", "b_kick_r"], "jump": ["b_idle1"], "guard": ["b_guard"],
+    "crouch_guard": ["b_guard"], "hit": ["b_hit0", "b_hit1"], "upper": ["b_punch_s", "b_punch_a", "b_punch_r"],
+    "shoot": ["b_bomb", "b_bomb", "b_idle0"], "dash": ["b_punch_s", "b_punch_a", "b_punch_r"],
+    "super": ["b_cast0", "b_cast1", "b_idle0"],
+}
+BOSS_COL = {"rim": (110, 30, 120), "rim2": (170, 50, 170), "face": (250, 244, 220), "hand": (30, 20, 30),
+            "glow": (255, 60, 50), "leg": (60, 40, 70), "metal": (180, 180, 200), "glove": (220, 40, 60)}
+
+
+def draw_boss(pose):
+    p = BOSS_POSES[pose]
+    img = Image.new("RGBA", (BW, BH), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx, cy, r = 40, 44, 24
+    hip_y = cy + r - 2
+    # 다리
+    for i, off in enumerate(p["leg"]):
+        x = cx + (-9 if i == 0 else 9) + off
+        _seg(d, (cx + (-8 if i == 0 else 8), hip_y), (x, 92), 9, OUTLINE)
+        _seg(d, (cx + (-8 if i == 0 else 8), hip_y), (x, 92), 7, BOSS_COL["leg"] + (255,))
+        d.rectangle((x - 6, 90, x + 8, 95), fill=OUTLINE)
+        d.rectangle((x - 5, 91, x + 7, 94), fill=(90, 70, 100, 255))
+    # 진자 (하단 공격)
+    if p["pend"] is not None:
+        a = math.radians(p["pend"])
+        end = (cx + math.cos(a) * 34, cy + r + math.sin(a) * 30)
+        _seg(d, (cx, cy + r - 4), end, 4, OUTLINE)
+        _seg(d, (cx, cy + r - 4), end, 2, (200, 170, 60, 255))
+        d.ellipse((end[0] - 7, end[1] - 7, end[0] + 7, end[1] + 7), fill=(230, 190, 60, 255), outline=OUTLINE, width=2)
+
+    def arm(ang, back):
+        sh = (cx + (-r + 4 if back else r - 4), cy + 2)
+        a = math.radians(ang)
+        ln = 22
+        end = (sh[0] + math.cos(a) * ln, sh[1] + math.sin(a) * ln)
+        col = tuple(int(v * 0.75) for v in BOSS_COL["metal"]) if back else BOSS_COL["metal"]
+        _seg(d, sh, end, 7, OUTLINE)
+        _seg(d, sh, end, 5, col + (255,))
+        g = 5
+        d.ellipse((end[0] - g, end[1] - g, end[0] + g, end[1] + g), fill=BOSS_COL["glove"] + (255,), outline=OUTLINE)
+        return end
+
+    arm(p["arm_b"], True)
+    # 시계 몸통
+    if p["glow"]:
+        d.ellipse((cx - r - 5, cy - r - 5, cx + r + 5, cy + r + 5), fill=BOSS_COL["glow"] + (140,))
+    d.ellipse((cx - r - 2, cy - r - 2, cx + r + 2, cy + r + 2), fill=OUTLINE)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=BOSS_COL["rim"] + (255,))
+    d.ellipse((cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3), fill=BOSS_COL["rim2"] + (255,))
+    fr = r - 6
+    d.ellipse((cx - fr, cy - fr, cx + fr, cy + fr),
+              fill=((255, 210, 200) if p["glow"] else BOSS_COL["face"]) + (255,))
+    for k in range(12):                                   # 눈금
+        a = math.radians(k * 30)
+        ln = 4 if k % 3 == 0 else 2
+        d.line((cx + math.cos(a) * (fr - 1), cy + math.sin(a) * (fr - 1),
+                cx + math.cos(a) * (fr - 1 - ln), cy + math.sin(a) * (fr - 1 - ln)), fill=OUTLINE, width=1)
+    # 화난 눈썹 + 눈
+    d.line((cx - 10, cy - 9, cx - 3, cy - 6), fill=OUTLINE, width=2)
+    d.line((cx + 10, cy - 9, cx + 3, cy - 6), fill=OUTLINE, width=2)
+    eye = BOSS_COL["glow"] if p["glow"] else (200, 30, 30)
+    d.rectangle((cx - 8, cy - 5, cx - 5, cy - 2), fill=eye + (255,))
+    d.rectangle((cx + 5, cy - 5, cx + 8, cy - 2), fill=eye + (255,))
+    # 바늘
+    for ang, ln, w in ((p["hands"][0], fr - 3, 2), (p["hands"][1], fr - 8, 3)):
+        a = math.radians(ang)
+        d.line((cx, cy + 4, cx + math.cos(a) * ln, cy + 4 + math.sin(a) * ln), fill=BOSS_COL["hand"] + (255,), width=w)
+    d.ellipse((cx - 2, cy + 2, cx + 2, cy + 6), fill=(200, 40, 40, 255))
+    # 뿔 + 위 종
+    for sx in (-1, 1):
+        d.polygon([(cx + sx * 12, cy - r + 2), (cx + sx * 20, cy - r - 12), (cx + sx * 6, cy - r)],
+                  fill=(200, 40, 60, 255), outline=OUTLINE)
+    d.rectangle((cx - 4, cy - r - 6, cx + 4, cy - r), fill=(200, 170, 60, 255), outline=OUTLINE)
+    end = arm(p["arm_f"], False)
+    if p.get("blade"):                                    # 펀치 지속 : 시계바늘 칼날
+        d.polygon([(end[0], end[1] - 3), (end[0] + 18, end[1]), (end[0], end[1] + 3)],
+                  fill=(40, 30, 40, 255), outline=(220, 220, 240, 255))
+    if p["tilt"]:
+        img = img.rotate(-p["tilt"], resample=Image.NEAREST, center=(40, 92))
+    return img
+
+
+def build_boss():
+    names = sorted(BOSS_POSES)
+    frames = {n: draw_boss(n) for n in names}
+    lying = draw_boss("b_hit1").rotate(90, expand=True)
+    lying = lying.crop(lying.getbbox())
+    down = Image.new("RGBA", (BW + 16, BH), (0, 0, 0, 0))
+    down.paste(lying, ((BW + 16 - lying.width) // 2 - 4, BH - lying.height), lying)
+    fw = BW + 16
+    order = names + ["down"]
+    frames["down"] = down
+    cols = 6
+    sheet = Image.new("RGBA", (cols * fw, ((len(order) + cols - 1) // cols) * BH), (0, 0, 0, 0))
+    meta = {"frame_w": fw, "frame_h": BH, "anchor": [B_ANCHOR[0], B_ANCHOR[1]], "frames": {}, "anims": BOSS_ANIMS}
+    for i, n in enumerate(order):
+        x, y = (i % cols) * fw, (i // cols) * BH
+        f = frames[n]
+        sheet.paste(f, (x, y), f)
+        meta["frames"][n] = [x, y]
+    return sheet, meta
+
+
+# ---------------------------------------------------------------- 타이틀 로고 · 초상화 · 엔딩 (WBS 5.3)
+FONT_PATHS = ["/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+              "/System/Library/Fonts/Supplemental/Arial Bold.ttf"]
+
+
+def _font(size):
+    from PIL import ImageFont
+    for p in FONT_PATHS:
+        if os.path.exists(p):
+            return ImageFont.truetype(p, size)
+    return ImageFont.load_default()
+
+
+def logo():
+    """PI FIGHTER '97 로고 (224x88) : 노랑→주황 세로 그라데이션 글자 + 두꺼운 외곽선."""
+    W_, H_ = 224, 88
+    out = Image.new("RGBA", (W_, H_), (0, 0, 0, 0))
+    mask = Image.new("L", (W_, H_), 0)
+    md = ImageDraw.Draw(mask)
+    f1, f2 = _font(30), _font(40)
+    md.text((10, 6), "PI", font=f1, fill=255)
+    md.text((10, 34), "FIGHTER", font=f2, fill=255)
+    grad = Image.new("RGBA", (W_, H_))
+    gd = ImageDraw.Draw(grad)
+    for y in range(H_):
+        t = y / float(H_)
+        gd.line((0, y, W_, y), fill=(255, int(235 - 150 * t), int(60 - 50 * t), 255))
+    # 외곽선 : 마스크를 키워 검정, 그 위에 빨강 한 겹, 그 위에 그라데이션 글자
+    from PIL import ImageFilter
+    thick = mask.filter(ImageFilter.MaxFilter(7))
+    mid = mask.filter(ImageFilter.MaxFilter(3))
+    out.paste((20, 10, 30, 255), (0, 0), thick)
+    out.paste((200, 30, 40, 255), (0, 0), mid)
+    out.paste(grad, (0, 0), mask)
+    # '97 (기울어진 빨간 숫자)
+    tag = Image.new("RGBA", (70, 44), (0, 0, 0, 0))
+    tm = Image.new("L", (70, 44), 0)
+    ImageDraw.Draw(tm).text((4, 2), "'97", font=_font(30), fill=255)
+    tag.paste((20, 10, 30, 255), (0, 0), tm.filter(ImageFilter.MaxFilter(5)))
+    tag.paste((255, 60, 60, 255), (0, 0), tm)
+    tag = tag.rotate(12, expand=True, resample=Image.BICUBIC)
+    out.paste(tag, (118, -2), tag)
+    return out
+
+
+def portrait(sheet_img, meta, frame, crop, bg):
+    """캐릭터 선택용 초상화 64x64 : 대기 그림의 얼굴 부분을 3배 확대 + 배경."""
+    x, y = meta["frames"][frame]
+    face = sheet_img.crop((x + crop[0], y + crop[1], x + crop[0] + crop[2], y + crop[1] + crop[2]))
+    face = face.resize((60, 60), Image.NEAREST)
+    out = Image.new("RGBA", (64, 64), OUTLINE)
+    d = ImageDraw.Draw(out)
+    for yy in range(2, 62):
+        t = yy / 64.0
+        d.line((2, yy, 61, yy), fill=tuple(int(c * (1.0 - 0.5 * t)) for c in bg) + (255,))
+    out.paste(face, (2, 2), face)
+    return out
+
+
+def ending(bg, sheet_img, meta, pose, tint):
+    """캐릭터별 엔딩 그림 240x240 : 어두운 실험실 + 스포트라이트 + 2배 캐릭터 + 색종이."""
+    img = bg.convert("RGBA")
+    dark = Image.new("RGBA", img.size, (0, 0, 20, 150))
+    img = Image.alpha_composite(img, dark)
+    d = ImageDraw.Draw(img)
+    d.polygon([(90, 0), (150, 0), (200, 200), (40, 200)], fill=tint + (70,))
+    d.ellipse((50, 186, 190, 212), fill=tint + (110,))
+    x, y = meta["frames"][pose]
+    fw, fh = meta["frame_w"], meta["frame_h"]
+    ch = sheet_img.crop((x, y, x + fw, y + fh)).resize((fw * 2, fh * 2), Image.NEAREST)
+    img.paste(ch, (120 - meta["anchor"][0] * 2, 200 - fh * 2), ch)
+    rnd = 7
+    for i in range(40):                                   # 색종이 (고정된 의사 난수)
+        rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
+        px, py = rnd % 240, (rnd // 240) % 180
+        col = [(255, 80, 80), (255, 220, 60), (80, 200, 255), (120, 255, 140)][i % 4]
+        d.rectangle((px, py, px + 3, py + 2), fill=col + (255,))
+    return img.convert("RGB")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sheet", action="store_true", help="확인용 확대 미리보기도 저장")
@@ -335,7 +558,29 @@ def main():
         if a.sheet:
             sheet.resize((sheet.width * 3, sheet.height * 3), Image.NEAREST).save(
                 os.path.join(OUT, "preview_%s.png" % cid))
-    background().save(os.path.join(OUT, "stage_lab.png"))
+    boss_sheet, boss_meta = build_boss()
+    boss_sheet.save(os.path.join(OUT, "deadline.png"))
+    boss_meta["sheet"] = "deadline.png"
+    manifest["characters"]["deadline"] = boss_meta
+    if a.sheet:
+        boss_sheet.resize((boss_sheet.width * 3, boss_sheet.height * 3), Image.NEAREST).save(
+            os.path.join(OUT, "preview_deadline.png"))
+    bg = background()
+    bg.save(os.path.join(OUT, "stage_lab.png"))
+    logo().save(os.path.join(OUT, "logo.png"))
+    manifest["logo"] = "logo.png"
+    sheets = {cid: Image.open(os.path.join(OUT, cid + ".png")).convert("RGBA") for cid in ("kangcheol", "yuna")}
+    sheets["deadline"] = boss_sheet
+    pcfg = {"kangcheol": ("idle0", (16, 0, 22), (210, 60, 60)), "yuna": ("idle0", (16, 2, 22), (130, 80, 220)),
+            "deadline": ("b_idle0", (14, 14, 52), (110, 30, 120))}
+    manifest["portraits"] = {}
+    for cid, (fr, crop, bgc) in pcfg.items():
+        portrait(sheets[cid], manifest["characters"][cid], fr, crop, bgc).save(os.path.join(OUT, "portrait_%s.png" % cid))
+        manifest["portraits"][cid] = "portrait_%s.png" % cid
+    manifest["endings"] = {}
+    for cid, tint in (("kangcheol", (255, 210, 120)), ("yuna", (200, 160, 255))):
+        ending(bg, sheets[cid], manifest["characters"][cid], "super", tint).save(os.path.join(OUT, "ending_%s.png" % cid))
+        manifest["endings"][cid] = "ending_%s.png" % cid
     fx, fx_meta = effects()
     fx.save(os.path.join(OUT, "effects.png"))
     manifest["effects_meta"] = fx_meta

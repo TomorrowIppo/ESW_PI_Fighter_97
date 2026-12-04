@@ -16,6 +16,24 @@ class SpriteTest(unittest.TestCase):
     def setUpClass(cls):
         cls.bank = SpriteBank()
 
+    def test_arcade_assets(self):
+        """5.3 : 보스, 로고, 초상화, 엔딩."""
+        self.assertTrue(self.bank.has("deadline"))
+        self.assertIsNotNone(self.bank.logo)
+        for cid in ("kangcheol", "yuna", "deadline"):
+            self.assertEqual(self.bank.portraits[cid].size, (64, 64))
+        for cid in ("kangcheol", "yuna"):
+            self.assertEqual(self.bank.endings[cid].size, (240, 240))
+        self.assertIn("fbomb0", self.bank.fx)
+
+    def test_boss_every_move_has_frame(self):
+        m = Match(p2="deadline")
+        cs = self.bank.characters["deadline"]
+        for name in m.p2.moves:
+            for phase in ("startup", "active", "recovery"):
+                s = dict(m.p2.snapshot(), state=ATTACK, move=name, phase=phase)
+                self.assertIn(cs.frame_name(s, 0), cs.right)
+
     def test_all_characters_have_sprites(self):
         for cid in ("kangcheol", "yuna"):
             self.assertTrue(self.bank.has(cid))

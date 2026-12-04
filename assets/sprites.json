@@ -361,10 +361,169 @@
     ]
    },
    "sheet": "yuna.png"
+  },
+  "deadline": {
+   "frame_w": 96,
+   "frame_h": 96,
+   "anchor": [
+    40,
+    95
+   ],
+   "frames": {
+    "b_bomb": [
+     0,
+     0
+    ],
+    "b_cast0": [
+     96,
+     0
+    ],
+    "b_cast1": [
+     192,
+     0
+    ],
+    "b_guard": [
+     288,
+     0
+    ],
+    "b_hit0": [
+     384,
+     0
+    ],
+    "b_hit1": [
+     480,
+     0
+    ],
+    "b_idle0": [
+     0,
+     96
+    ],
+    "b_idle1": [
+     96,
+     96
+    ],
+    "b_kick_a": [
+     192,
+     96
+    ],
+    "b_kick_r": [
+     288,
+     96
+    ],
+    "b_kick_s": [
+     384,
+     96
+    ],
+    "b_punch_a": [
+     480,
+     96
+    ],
+    "b_punch_r": [
+     0,
+     192
+    ],
+    "b_punch_s": [
+     96,
+     192
+    ],
+    "b_walk0": [
+     192,
+     192
+    ],
+    "b_walk1": [
+     288,
+     192
+    ],
+    "down": [
+     384,
+     192
+    ]
+   },
+   "anims": {
+    "idle": [
+     "b_idle0",
+     "b_idle0",
+     "b_idle1",
+     "b_idle1"
+    ],
+    "walk": [
+     "b_walk0",
+     "b_walk1",
+     "b_walk0",
+     "b_walk1"
+    ],
+    "punch": [
+     "b_punch_s",
+     "b_punch_a",
+     "b_punch_r"
+    ],
+    "kick": [
+     "b_kick_s",
+     "b_kick_a",
+     "b_kick_r"
+    ],
+    "crouch": [
+     "b_idle0"
+    ],
+    "crouch_punch": [
+     "b_punch_s",
+     "b_punch_a",
+     "b_punch_r"
+    ],
+    "crouch_kick": [
+     "b_kick_s",
+     "b_kick_a",
+     "b_kick_r"
+    ],
+    "jump": [
+     "b_idle1"
+    ],
+    "guard": [
+     "b_guard"
+    ],
+    "crouch_guard": [
+     "b_guard"
+    ],
+    "hit": [
+     "b_hit0",
+     "b_hit1"
+    ],
+    "upper": [
+     "b_punch_s",
+     "b_punch_a",
+     "b_punch_r"
+    ],
+    "shoot": [
+     "b_bomb",
+     "b_bomb",
+     "b_idle0"
+    ],
+    "dash": [
+     "b_punch_s",
+     "b_punch_a",
+     "b_punch_r"
+    ],
+    "super": [
+     "b_cast0",
+     "b_cast1",
+     "b_idle0"
+    ]
+   },
+   "sheet": "deadline.png"
   }
  },
  "background": "stage_lab.png",
  "effects": "effects.png",
+ "logo": "logo.png",
+ "portraits": {
+  "kangcheol": "portrait_kangcheol.png",
+  "yuna": "portrait_yuna.png",
+  "deadline": "portrait_deadline.png"
+ },
+ "endings": {
+  "kangcheol": "ending_kangcheol.png",
+  "yuna": "ending_yuna.png"
+ },
  "effects_meta": {
   "frames": {
    "hit0": [
@@ -462,6 +621,18 @@
     148,
     32,
     32
+   ],
+   "fbomb0": [
+    64,
+    148,
+    28,
+    28
+   ],
+   "fbomb1": [
+    92,
+    148,
+    28,
+    28
    ]
   }
  }

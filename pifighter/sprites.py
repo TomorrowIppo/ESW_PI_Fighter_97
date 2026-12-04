@@ -17,6 +17,7 @@ MOVE_ANIM = {
     "punch": "punch", "kick": "kick", "crouch_punch": "crouch_punch", "crouch_kick": "crouch_kick",
     "overclock_upper": "upper", "solder_wave": "shoot", "breakpoint": "shoot",
     "stack_overflow": "dash", "full_reflow": "super", "kernel_panic": "super",
+    "time_out": "super", "f_bomb": "shoot",
 }
 PHASE_INDEX = {STARTUP: 0, ACTIVE: 1, RECOVERY: 2}
 
@@ -77,6 +78,12 @@ class SpriteBank:
             sheet = Image.open(os.path.join(path, meta["sheet"])).convert("RGBA")
             self.characters[cid] = CharacterSprites(meta, sheet)
         self.background = Image.open(os.path.join(path, manifest["background"])).convert("RGB")
+        # 아케이드 화면용 (WBS 5.3) : 로고, 초상화, 엔딩 그림
+        self.logo = Image.open(os.path.join(path, manifest["logo"])).convert("RGBA") if "logo" in manifest else None
+        self.portraits = {cid: Image.open(os.path.join(path, f)).convert("RGBA")
+                          for cid, f in manifest.get("portraits", {}).items()}
+        self.endings = {cid: Image.open(os.path.join(path, f)).convert("RGB")
+                        for cid, f in manifest.get("endings", {}).items()}
         fx = Image.open(os.path.join(path, manifest["effects"])).convert("RGBA")
         self.fx = {}
         for name, (x, y, w, h) in manifest["effects_meta"]["frames"].items():
