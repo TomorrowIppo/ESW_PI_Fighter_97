@@ -159,8 +159,10 @@ def resolve(p1, p2, projectiles=()):
     """한 틱의 판정. 근접 공격과 장풍을 먼저 다 검사하고 나서 적용한다.
     근접 공격끼리 서로 맞으면(둘 다 가드가 아니면) 상쇄, 장풍끼리 부딪히면 둘 다 사라짐."""
     live = [p for p in projectiles if p.alive]
-    for i, a in enumerate(live):                       # 장풍끼리 상쇄
+    for i, a in enumerate(live):                       # 장풍끼리 상쇄 (떨어지는 폭탄은 제외)
         for b in live[i + 1:]:
+            if a.fall or b.fall:
+                continue
             if a.side != b.side and a.alive and b.alive and overlap(a.box(), b.box()):
                 a.alive = b.alive = False
     r1, r2 = check(p1, p2), check(p2, p1)

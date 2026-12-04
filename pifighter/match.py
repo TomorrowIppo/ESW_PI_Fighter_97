@@ -7,7 +7,7 @@ from .combat import resolve
 from .engine import TICK_HZ
 from .fighter import STAGE_LEFT, STAGE_RIGHT, Fighter, load_character, push_apart
 from .input import InputState
-from .projectile import Projectile
+from .projectile import spawn
 
 ROUND_SECONDS = 99
 SUPER_FREEZE = 40        # 초필살기 발동 순간 화면 정지 (틱)
@@ -56,7 +56,8 @@ class Match:
             pr.update()
         for side, f in ((1, p1), (2, p2)):
             if f.pending_spawn is not None:
-                self.projectiles.append(Projectile(f, f.pending_spawn, side))
+                other = p2 if side == 1 else p1
+                self.projectiles.extend(spawn(f, f.pending_spawn, side, other.x))
                 f.pending_spawn = None
         self.last_hits = resolve(p1, p2, self.projectiles)
         self.projectiles = [pr for pr in self.projectiles if pr.alive]
