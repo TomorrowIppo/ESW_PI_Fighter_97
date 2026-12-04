@@ -318,6 +318,42 @@ def effects():
     for i in range(2):
         items.append(("fbomb%d" % i, fbomb(i)))
 
+    def volt(i, w=48, h=104):                             # 오버클럭 어퍼 : 위로 치솟는 번개 기둥
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        c = w / 2.0
+        a = (230, 200, 160, 110)[i]
+        d.ellipse((c - 16, h - 20 - i * 6, c + 16, h), fill=(255, 220, 80, a // 2))
+        for strand in range(3):                          # 지그재그 번개 3가닥
+            pts = []
+            seed = 13 * (strand + 1) + i * 7
+            for k in range(9):
+                seed = (seed * 37 + 11) % 97
+                pts.append((c + (seed % 15) - 7 + (strand - 1) * 5, h - 4 - k * (h - 8) / 8.0))
+            d.line(pts, fill=(255, 200, 60, a // 2), width=11)     # 바깥 빛
+            d.line(pts, fill=(255, 240, 120, a), width=5)
+            d.line(pts, fill=(255, 255, 255, 255), width=2)
+        for k in range(6):                               # 튀는 불꽃
+            sx = 4 + ((k * 29 + i * 11) % (w - 8))
+            sy = h - 10 - ((k * 41 + i * 23) % (h - 20))
+            d.rectangle((sx, sy, sx + 2, sy + 2), fill=(255, 255, 200, a))
+        return img
+
+    def dust(i, w=48, h=22):                             # 쓰러질 때 먼지
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        a = (220, 170, 110, 60)[i]
+        for k, (dx, r) in enumerate(((-14, 6), (-5, 8), (5, 8), (14, 6))):
+            rr = r + i * 2
+            cx = w / 2.0 + dx * (1 + i * 0.25)
+            d.ellipse((cx - rr, h - 2 - rr * 1.4, cx + rr, h - 2), fill=(190, 180, 160, a), outline=(120, 110, 100, a))
+        return img
+
+    for i in range(4):
+        items.append(("volt%d" % i, volt(i)))
+    for i in range(4):
+        items.append(("dust%d" % i, dust(i)))
+
     width = 240
     x = y = row_h = 0
     places = []

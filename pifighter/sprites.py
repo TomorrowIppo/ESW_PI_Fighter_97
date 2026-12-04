@@ -29,6 +29,7 @@ class CharacterSprites:
         self.anchor = tuple(meta["anchor"])
         self.anims = meta["anims"]
         self.right, self.left = {}, {}
+        self._cache = {}
         if recolor:                                     # 미러전 2P 색 : 빨강·파랑 채널 바꾸기
             r, g, b, a = sheet.split()
             sheet = Image.merge("RGBA", (b, g, r, a))
@@ -58,17 +59,41 @@ class CharacterSprites:
         if st == HIT:
             return self.anims["hit"][(s["t"] // 4) % len(self.anims["hit"])]
         if st == DOWN:
+            if s["y"] > 4:                               # 띄워져 날아가는 중
+                return self.anims["hit"][-1]
             return "down"
         idle = self.anims["idle"]
         return idle[(tick // 10) % len(idle)]
 
-    def draw(self, img, s, ground, tick):
+    def _variant(self, kind, name, flip):
+        """하얀 번쩍임 / 반투명 잔상 프레임 (처음 쓸 때 한 번 만들어 둠)."""
+        key = (kind, name, flip)
+        if key not in self._cache:
+            src = (self.left if flip else self.right)[name]
+            alpha = src.split()[3]
+            if kind == "flash":
+                v = Image.new("RGBA", src.size, (255, 255, 255, 255))
+                v.putalpha(alpha)
+            else:                                        # ghost : 파랗고 반투명
+                v = Image.new("RGBA", src.size, (120, 170, 255, 255))
+                v.putalpha(alpha.point(lambda a: a * 90 // 255))
+            self._cache[key] = v
+        return self._cache[key]
+
+    def draw(self, img, s, ground, tick, ox=0, oy=0, flash=False, ghost_dx=None):
         name = self.frame_name(s, tick)
         flip = s["facing"] < 0
         frame = (self.left if flip else self.right)[name]
         ax = self.size[0] - 1 - self.anchor[0] if flip else self.anchor[0]
-        x = int(round(s["x"])) - ax
-        y = int(round(ground - s["y"])) - self.anchor[1]
+        x = int(round(s["x"])) - ax + ox
+        y = int(round(ground - s["y"])) - self.anchor[1] + oy
+        if ghost_dx:                                     # 돌진 잔상 (뒤쪽에 두 개)
+            g = self._variant("ghost", name, flip)
+            for k in (2, 1):
+                gx = x - s["facing"] * ghost_dx * k
+                img.paste(g, (gx, y), g)
+        if flash:
+            frame = self._variant("flash", name, flip)
         img.paste(frame, (x, y), frame)
 
 

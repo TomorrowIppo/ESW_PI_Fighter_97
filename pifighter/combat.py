@@ -110,9 +110,11 @@ def check(attacker, defender):
         dmg = int(round(mv.damage * COUNTER_DAMAGE))
     else:
         dmg = mv.damage
+    stop = HITSTOP_BLOCK if blocked else max(HITSTOP_COUNTER if counter else HITSTOP_HIT,
+                                             mv.extra.get("hitstop", 0))
     return {"attacker": attacker, "defender": defender, "move": mv,
             "blocked": blocked, "counter": counter, "clash": False, "damage": dmg,
-            "hitstop": HITSTOP_BLOCK if blocked else (HITSTOP_COUNTER if counter else HITSTOP_HIT)}
+            "hitstop": stop}
 
 
 def apply(result):
@@ -130,9 +132,17 @@ def apply(result):
         d.events.append("block:%s:%d" % (mv.name, result["damage"]))
     else:
         stun = mv.hitstun + (COUNTER_STUN if result["counter"] else 0)
-        a.add_gauge(int(mv.damage * GAUGE_ON_HIT) + (COUNTER_GAUGE if result["counter"] else 0))
+        a.add_gauge(int(mv.damage * GAUGE_ON_HIT) + (COUNTER_GAUGE if result["counter"] else 0)
+                    + mv.extra.get("gauge_bonus", 0))
         d.add_gauge(int(mv.damage * GAUGE_ON_BEING_HIT))
-        d.take_hit(stun, knockdown=mv.knockdown or d.hp == 0 or not d.grounded)
+        launch = mv.extra.get("launch")
+        if launch is None and d.hp == 0:
+            launch = (1.8, 4.5)              # K.O. 는 날아가며 쓰러짐
+        elif launch is None and not d.grounded:
+            launch = (1.2, 2.0)              # 공중에서 맞으면 살짝 튕겨 떨어짐
+        knock = mv.knockdown or d.hp == 0 or not d.grounded
+        direction = result["projectile"].facing if result.get("projectile") else a.facing
+        d.take_hit(stun, knockdown=knock, launch=launch if (knock or launch) else None, direction=direction)
         push = mv.push
         d.events.append("%s:%s:%d" % ("counter" if result["counter"] else "hit", mv.name, result["damage"]))
     d.x += push * (result["projectile"].facing if result.get("projectile") else a.facing)

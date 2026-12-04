@@ -193,12 +193,18 @@ class Fighter:
     def add_gauge(self, amount):
         self.gauge = min(GAUGE_MAX, self.gauge + amount)
 
-    def take_hit(self, stun_ticks, knockdown=False):
-        """피격 처리 (2.2에서 호출). 데미지 계산은 판정 쪽에서."""
+    def take_hit(self, stun_ticks, knockdown=False, launch=None, direction=1):
+        """피격 처리 (2.2에서 호출). 데미지 계산은 판정 쪽에서.
+        launch=(vx, vy) 면 공중으로 띄워서 날려 보낸 뒤 쓰러진다 (어퍼·초필살기)."""
         self.move = None
         self.vx = 0.0
-        if knockdown:
-            self.y = self.vy = 0.0         # M1 : 공중에서 맞아도 바로 땅에 쓰러짐
+        if launch:
+            self.vx = launch[0] * direction
+            self.vy = launch[1]
+            self.y = max(self.y, 0.5)
+            self._enter(DOWN)
+        elif knockdown:
+            self.y = self.vy = 0.0         # 띄우지 않는 다운기는 그 자리에 쓰러짐
             self._enter(DOWN)
         else:
             self.stun = stun_ticks
@@ -234,8 +240,9 @@ class Fighter:
         st = self.state
         if st in (HIT, GUARD) and self.stun > 0:
             self.stun -= 1                  # 피격·가드 경직 : 입력 무시
-        elif st == DOWN and self.t <= self.data["down_ticks"] + self.data["wakeup_ticks"]:
-            pass                            # 쓰러짐 + 일어나는 중 : 입력 무시
+        elif st == DOWN and (self.t <= self.data["down_ticks"] + self.data["wakeup_ticks"] or self.y > 0):
+            if self.y > 0:                  # 띄워진 상태 : 포물선으로 날아가 떨어짐
+                self.vy -= self.data["gravity"]
         elif st == JUMP:
             self.vy -= self.data["gravity"]
         elif st == ATTACK and self.t <= self.move.total:
@@ -309,7 +316,14 @@ class Fighter:
 
     def _physics(self):
         self.x = min(STAGE_RIGHT, max(STAGE_LEFT, self.x + self.vx))
-        if self.state == JUMP:
+        if self.state == DOWN and (self.y > 0 or self.vy > 0):
+            self.y += self.vy
+            if self.y <= 0.0:
+                self.y = 0.0
+                self.vx = self.vy = 0.0
+                self.t = 0                  # 땅에 떨어진 뒤부터 다운 시간 계산
+                self.events.append("down_land")
+        elif self.state == JUMP:
             self.y += self.vy
             if self.y <= 0.0:
                 self.y = 0.0
