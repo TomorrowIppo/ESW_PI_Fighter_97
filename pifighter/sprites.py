@@ -23,12 +23,15 @@ PHASE_INDEX = {STARTUP: 0, ACTIVE: 1, RECOVERY: 2}
 
 
 class CharacterSprites:
-    def __init__(self, meta, sheet):
+    def __init__(self, meta, sheet, recolor=False):
         fw, fh = meta["frame_w"], meta["frame_h"]
         self.size = (fw, fh)
         self.anchor = tuple(meta["anchor"])
         self.anims = meta["anims"]
         self.right, self.left = {}, {}
+        if recolor:                                     # 미러전 2P 색 : 빨강·파랑 채널 바꾸기
+            r, g, b, a = sheet.split()
+            sheet = Image.merge("RGBA", (b, g, r, a))
         for name, (x, y) in meta["frames"].items():
             img = sheet.crop((x, y, x + fw, y + fh))
             self.right[name] = img
@@ -74,9 +77,12 @@ class SpriteBank:
         with open(os.path.join(path, "sprites.json")) as f:
             manifest = json.load(f)
         self.characters = {}
+        self._meta = {}
+        self._alt = {}
         for cid, meta in manifest["characters"].items():
             sheet = Image.open(os.path.join(path, meta["sheet"])).convert("RGBA")
             self.characters[cid] = CharacterSprites(meta, sheet)
+            self._meta[cid] = (meta, sheet)
         self.background = Image.open(os.path.join(path, manifest["background"])).convert("RGB")
         # 아케이드 화면용 (WBS 5.3) : 로고, 초상화, 엔딩 그림
         self.logo = Image.open(os.path.join(path, manifest["logo"])).convert("RGBA") if "logo" in manifest else None
@@ -92,6 +98,13 @@ class SpriteBank:
 
     def has(self, cid):
         return cid in self.characters
+
+    def alt(self, cid):
+        """같은 캐릭터 대결용 다른 색 (처음 쓸 때 한 번 만듦)."""
+        if cid not in self._alt:
+            meta, sheet = self._meta[cid]
+            self._alt[cid] = CharacterSprites(meta, sheet, recolor=True)
+        return self._alt[cid]
 
     def draw_fx(self, img, name, cx, cy, facing=1):
         right, left = self.fx[name]
