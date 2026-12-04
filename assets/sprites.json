@@ -161,7 +161,7 @@
     "upper": [
      "crouch",
      "upper",
-     "idle0"
+     "punch_r"
     ],
     "shoot": [
      "punch_s",
@@ -342,7 +342,7 @@
     "upper": [
      "crouch",
      "upper",
-     "idle0"
+     "punch_r"
     ],
     "shoot": [
      "punch_s",

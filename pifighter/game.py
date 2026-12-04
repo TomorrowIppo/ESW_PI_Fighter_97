@@ -140,7 +140,7 @@ class Game:
                     name = "%s%d" % (extra["fx"], (f["t"] // 2) % 4)
                     if name in self.sprites.fx:
                         fr = self.sprites.fx[name][0]
-                        self.sprites.draw_fx(img, name, f["x"] + f["facing"] * 12,
+                        self.sprites.draw_fx(img, name, f["x"] + f["facing"] * extra.get("fx_dx", 12),
                                              GROUND - f["y"] - fr.height // 2 + 4)
             else:
                 draw_fighter_box(d, f)
