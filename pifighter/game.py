@@ -34,7 +34,7 @@ def idle_cpu(n, me, opp):
 
 class Game:
     def __init__(self, p1="kangcheol", p2="yuna", show_boxes=False, show_fps=True,
-                 reader=None, display=None, cpu=None, record=None, replay=None):
+                 reader=None, display=None, cpu=None, record=None, replay=None, level=1):
         self.replay = None
         if replay:
             meta, frames = load(replay)
@@ -46,7 +46,7 @@ class Game:
         self.bout = Bout(p1, p2)
         self.reader = reader
         self.display = display
-        self.cpu = cpu or CPUController(level=1)
+        self.cpu = cpu or CPUController(level=level)
         self.show_boxes = show_boxes
         self.fps = FpsCounter(pos=(104, 226), label="", enabled=show_fps)
         self.hud = HUD()
@@ -94,6 +94,9 @@ class Game:
 
     def snapshot(self):
         s = self.bout.hud_snapshot()
+        # 보스 타임 아웃 예고 (발생 구간 동안 화면 테두리 경고)
+        s["warning"] = any(f["move"] and f["phase"] == "startup" and
+                           f["move"] in ("time_out",) for f in (s["p1"], s["p2"]))
         s["boxes"] = collect_boxes(self.bout.match) if self.show_boxes else []
         s["popup"] = self.popup[0] if self.popup and s["tick"] < self.popup[1] else None
         return s
@@ -111,8 +114,12 @@ class Game:
             draw_projectiles(d, s["projectiles"])
         else:
             for p in s["projectiles"]:
-                name = ("breakpoint" if p["freeze"] else "solder") + str((p["age"] // 6) % 2)
-                self.sprites.draw_fx(img, name, p["x"], GROUND - p["y"] - p["h"] / 2.0, p["facing"])
+                kind = "fbomb" if p.get("fall") else ("breakpoint" if p["freeze"] else "solder")
+                name = kind + str((p["age"] // 6) % 2)
+                if name in self.sprites.fx:
+                    self.sprites.draw_fx(img, name, p["x"], GROUND - p["y"] - p["h"] / 2.0, p["facing"])
+                else:
+                    draw_projectiles(d, [p])
             for x, y, kind, age in s.get("sparks", ()):
                 self.sprites.draw_fx(img, "%s%d" % (kind, min(3, age // 3)), x, GROUND - y)
         draw_boxes(d, s["boxes"])
@@ -122,6 +129,10 @@ class Game:
         popup = s["popup"]
         if s.get("super_flash"):
             popup = "SUPER!"
+        if s.get("warning"):
+            popup = "TIME OUT!"
+            if (s["tick"] // 6) % 2 == 0:
+                d.rectangle((0, 30, 239, 219), outline=(255, 40, 40), width=4)
         self.hud.draw_popup(d, popup)
         self.fps.draw(img, d)
 

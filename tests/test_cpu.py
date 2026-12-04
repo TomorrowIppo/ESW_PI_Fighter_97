@@ -69,3 +69,42 @@ class CPUTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BossTest(unittest.TestCase):
+    def test_boss_uses_patterns(self):
+        m = Match(p1="kangcheol", p2="deadline")
+        cpu = CPUController(level=4, seed=5)
+        used = Counter()
+        bombs = timeouts = 0
+        for n in range(60 * 40):
+            m.tick(NONE, cpu(n, m.p2, m.p1))
+            if m.p2.move is not None and m.p2.t == 1:
+                used[m.p2.move.name] += 1
+            bombs = max(bombs, sum(1 for p in m.projectiles if p.fall))
+            if m.winner is not None:
+                m.reset_round()
+        self.assertGreater(used["time_out"], 0)
+        self.assertGreater(used["f_bomb"], 0)
+        self.assertEqual(bombs, 3)
+
+    def test_timeout_hits_anywhere_unless_guarded(self):
+        m = Match(p1="kangcheol", p2="deadline", x1=20, x2=220)
+        m.p2.start_attack("time_out")
+        hp = m.p1.hp
+        for _ in range(60):
+            m.tick(NONE, NONE)
+        self.assertLess(m.p1.hp, hp - 100)                 # 화면 끝에 있어도 맞음
+        m = Match(p1="kangcheol", p2="deadline", x1=20, x2=220)
+        m.p2.start_attack("time_out")
+        back = InputState(0, frozenset((LEFT,)), frozenset(), frozenset())
+        for _ in range(60):
+            m.tick(back, NONE)
+        self.assertGreater(m.p1.hp, m.p1.max_hp - 40)      # 가드하면 깎기 데미지만
+
+    def test_levels_get_harder(self):
+        from pifighter.cpu import LEVELS
+        self.assertGreater(LEVELS[1]["reaction"], LEVELS[2]["reaction"])
+        self.assertGreater(LEVELS[2]["reaction"], LEVELS[3]["reaction"])
+        self.assertLess(LEVELS[1]["guard"], LEVELS[2]["guard"])
+        self.assertLess(LEVELS[2]["guard"], LEVELS[3]["guard"])

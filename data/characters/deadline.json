@@ -1,0 +1,25 @@
+{
+  "name": "마감대마왕 데드라인",
+  "id": "deadline",
+  "name_en": "DEADLINE",
+  "type": "boss",
+  "boss": true,
+  "hp": 1600,
+  "walk_forward": 1.0,
+  "walk_back": 0.8,
+  "jump_vy": 4.0,
+  "jump_vx": 1.0,
+  "gravity": 0.4,
+  "width": 40,
+  "height": 84,
+  "crouch_height": 84,
+  "down_ticks": 40,
+  "wakeup_ticks": 20,
+  "guard_damage_ratio": 0.2,
+  "moves": {
+    "punch": {"startup": 8, "active": 4, "recovery": 14, "damage": 90, "hitstun": 18, "blockstun": 14, "box": [10, 44, 40, 14], "low": false, "push": 6.0},
+    "kick": {"startup": 12, "active": 4, "recovery": 18, "damage": 120, "hitstun": 20, "blockstun": 16, "box": [8, 0, 48, 16], "low": true, "push": 7.0, "knockdown": true},
+    "time_out": {"startup": 45, "active": 6, "recovery": 40, "damage": 150, "hitstun": 0, "blockstun": 24, "box": [-240, 0, 480, 140], "low": false, "push": 8.0, "knockdown": true, "command": "214A", "warning": true},
+    "f_bomb": {"startup": 20, "active": 1, "recovery": 36, "damage": 70, "hitstun": 20, "blockstun": 14, "box": [0, 0, 0, 0], "low": false, "push": 3.0, "command": "214B", "projectile": {"fall": true, "count": 3, "spread": 40, "stagger": 12, "drop": 150, "speed": 2.4, "w": 16, "h": 18, "ttl": 140, "x": 0, "y": 0}}
+  }
+}
