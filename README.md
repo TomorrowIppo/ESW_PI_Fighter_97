@@ -119,7 +119,8 @@ gantt
 ## 실행
 
 ```bash
-python3 main.py            # P1 = 본넷 조작, P2 = CPU, A+B 3초 = 종료
+python3 main.py            # 아케이드 모드 : 타이틀 → 캐릭터 선택 → 3전(라이벌·미러·보스) → 엔딩, A+B 3초 = 종료
+python3 main.py --vs       # 바로 1:1 대전 (P2 = CPU)
 python3 main.py --boxes    # 판정 박스 표시
 python3 main.py --record play.jsonl   # 양쪽 입력 기록
 python3 main.py --replay play.jsonl   # 기록한 입력 그대로 재생
@@ -160,3 +161,5 @@ python3 tools/play_fight.py             # 판정 : 판정 박스 표시 + 체력
 `pifighter/cpu.py` 의 `CPUController` 는 반응 지연(상대 상태를 몇 틱 늦게 봄)을 두고 거리·상대 상태·체력에 따라 장풍·접근·점프 공격·견제기·가드·대공·초필살기를 확률적으로 고른다. 사람과 같은 입력(방향 + 버튼)만 만들어 넘기므로 상태 머신과 커맨드 인식 규칙을 그대로 따른다. 난이도 1~3은 반응 지연 24/16/10틱, 가드 확률 35/55/75%.
 
 캐릭터 스프라이트·배경·이펙트는 `tools/make_sprites.py` 가 코드로 그린 도트 그림이다(관절 각도로 자세를 정의, 외곽선 → 채색). 프레임 48x64(쓰러짐 64), 발 가운데가 기준점. `pifighter/sprites.py` 가 시작할 때 한 번 불러와 좌우 반전본까지 만들어 두고, 상태·기술·구간에 맞는 프레임을 고른다. 그림을 바꾸려면 자세 표(`POSES`)를 고친 뒤 다시 실행한다.
+
+`pifighter/arcade.py` 는 화면 상태 머신이다. 타이틀(INSERT COIN → PRESS START) → 캐릭터 선택(10초 자동 선택) → VS(2초) → 대전 → YOU WIN! → 다음 상대(보스 전 WARNING!) → 엔딩 그림 + 스태프 롤 → 타이틀. 지면 CONTINUE? 9..0 카운트다운(A = 같은 상대와 다시, B = 빨리 넘기기) 후 GAME OVER. 상대는 라이벌(레벨 1) → 같은 캐릭터 다른 색(레벨 2) → 보스 데드라인(레벨 4) 순서.

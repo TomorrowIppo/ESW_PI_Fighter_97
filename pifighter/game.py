@@ -34,7 +34,8 @@ def idle_cpu(n, me, opp):
 
 class Game:
     def __init__(self, p1="kangcheol", p2="yuna", show_boxes=False, show_fps=True,
-                 reader=None, display=None, cpu=None, record=None, replay=None, level=1):
+                 reader=None, display=None, cpu=None, record=None, replay=None, level=1,
+                 sprites=None, hud=None):
         self.replay = None
         if replay:
             meta, frames = load(replay)
@@ -49,13 +50,16 @@ class Game:
         self.cpu = cpu or CPUController(level=level)
         self.show_boxes = show_boxes
         self.fps = FpsCounter(pos=(104, 226), label="", enabled=show_fps)
-        self.hud = HUD()
-        try:
-            self.sprites = SpriteBank()          # 시작할 때 한 번만 불러옴 (WBS 5.1)
-            background = self.sprites.background
-        except (OSError, KeyError, ValueError):
-            self.sprites = None                  # 그림이 없으면 사각형으로
-            background = plain_background()
+        self.hud = hud or HUD()
+        self.sprites = sprites
+        if self.sprites is None:
+            try:
+                self.sprites = SpriteBank()      # 시작할 때 한 번만 불러옴 (WBS 5.1)
+            except (OSError, KeyError, ValueError):
+                self.sprites = None              # 그림이 없으면 사각형으로
+        background = self.sprites.background if self.sprites is not None else plain_background()
+        # 같은 캐릭터끼리 붙으면 P2 는 다른 색 (WBS 3.4 미러전)
+        self.p2_alt = self.bout.match.p1.data["id"] == self.bout.match.p2.data["id"]
         self.comp = FrameComposer(background)
         self.comp.add("fighters", self._draw_fighters)
         self.comp.add("effects", self._draw_effects)
@@ -75,6 +79,14 @@ class Game:
             i2 = self.cpu(n, m.p2, m.p1)
         if self.recorder is not None:
             self.recorder.add(i1, i2)
+        self.step(i1, i2, n)
+        if live is not None and self.quit_hold.update(live):
+            self.loop.stop()
+        if self.replay is not None and self.replay.i > len(self.replay.frames) + 60:
+            self.loop.stop()          # 재생이 끝나고 1초 뒤 종료
+
+    def step(self, i1, i2, n):
+        """한 틱 진행 (아케이드 모드에서도 이걸 부른다)."""
         hits = self.bout.tick(i1, i2)
         for h in hits:
             kind = "clash" if h["clash"] else ("block" if h["blocked"] else ("counter" if h["counter"] else "hit"))
@@ -86,11 +98,8 @@ class Game:
             else:
                 text = None
             if text:
-                self.popup = (text, n + 45)
-        if live is not None and self.quit_hold.update(live):
-            self.loop.stop()
-        if self.replay is not None and self.replay.i > len(self.replay.frames) + 60:
-            self.loop.stop()          # 재생이 끝나고 1초 뒤 종료
+                self.popup = (text, self.bout.match.tick_no + 45)
+        return hits
 
     def snapshot(self):
         s = self.bout.hud_snapshot()
@@ -99,13 +108,21 @@ class Game:
                            f["move"] in ("time_out",) for f in (s["p1"], s["p2"]))
         s["boxes"] = collect_boxes(self.bout.match) if self.show_boxes else []
         s["popup"] = self.popup[0] if self.popup and s["tick"] < self.popup[1] else None
+        s["p2_alt"] = self.p2_alt
         return s
+
+    def draw(self, img, d, s):
+        """대전 화면 전체 (배경은 호출한 쪽이 깔아 둔 상태)."""
+        self._draw_fighters(img, d, s)
+        self._draw_effects(img, d, s)
+        self._draw_ui(img, d, s)
 
     # ---------------------------------------------------------- 렌더
     def _draw_fighters(self, img, d, s):
-        for f in (s["p1"], s["p2"]):
+        for side, f in ((1, s["p1"]), (2, s["p2"])):
             if self.sprites is not None and self.sprites.has(f["id"]):
-                self.sprites.characters[f["id"]].draw(img, f, GROUND, s["tick"])
+                cs = self.sprites.alt(f["id"]) if side == 2 and s.get("p2_alt") else self.sprites.characters[f["id"]]
+                cs.draw(img, f, GROUND, s["tick"])
             else:
                 draw_fighter_box(d, f)
 
