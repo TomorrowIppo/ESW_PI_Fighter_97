@@ -114,3 +114,68 @@ class RoundTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KoReplayTest(unittest.TestCase):
+    def setUp(self):
+        from pifighter.game import Game
+        self.g = Game(sprites=None, show_fps=False)
+        self.g.sprites = None
+
+    def run_to_fight(self):
+        b = self.g.bout
+        while b.phase != FIGHT:
+            self.g.step(NONE, NONE, 0)
+
+    def ko(self):
+        self.g.bout.match.p2.hp = 0
+        self.g.step(NONE, NONE, 0)
+
+    def test_replay_only_on_deciding_ko(self):
+        from pifighter.game import REPLAY_SLOW
+        self.run_to_fight()
+        for _ in range(30):
+            self.g.step(NONE, NONE, 0)
+        self.ko()                                       # 1라운드 K.O. : 리플레이 없음
+        seen = False
+        while self.g.bout.phase != INTRO:
+            self.g.step(NONE, NONE, 0)
+            seen |= self.g.replay_frames is not None
+        self.assertFalse(seen)
+        self.run_to_fight()
+        for _ in range(60):
+            self.g.step(NONE, NONE, 0)
+        self.ko()                                       # 경기를 끝내는 K.O. : 리플레이
+        n = 0
+        while self.g.replay_frames is None and n < 200:
+            self.g.step(NONE, NONE, 0)
+            n += 1
+        self.assertIsNotNone(self.g.replay_frames)
+        frames = len(self.g.replay_frames)
+        phase_t = self.g.bout.phase_t
+        s = self.g.snapshot()
+        self.assertTrue(s["replay"])
+        ticks = 0
+        while self.g.replay_frames is not None:
+            self.g.step(NONE, NONE, 0)
+            ticks += 1
+        self.assertEqual(ticks, frames * REPLAY_SLOW)    # 0.5배속으로 끝까지
+        self.assertEqual(self.g.bout.phase_t, phase_t)   # 재생하는 동안 대전은 멈춤
+        while not self.g.bout.over:
+            self.g.step(NONE, NONE, 0)
+        self.assertEqual(self.g.bout.winner, 1)
+
+    def test_skip_with_a(self):
+        from pifighter.input import A, InputState
+        press = InputState(0, frozenset((A,)), frozenset((A,)), frozenset())
+        for _ in range(2):
+            self.run_to_fight()
+            self.ko()
+            while self.g.bout.phase != INTRO and not self.g.bout.over and self.g.replay_frames is None:
+                self.g.step(NONE, NONE, 0)
+        while self.g.replay_frames is None:
+            self.g.step(NONE, NONE, 0)
+        for _ in range(25):
+            self.g.step(NONE, NONE, 0)
+        self.g.step(press, NONE, 0)
+        self.assertIsNone(self.g.replay_frames)

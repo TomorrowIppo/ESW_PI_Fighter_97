@@ -110,7 +110,7 @@ class VsModeTest(unittest.TestCase):
                 a.tick(none)
             m.p1.hp = 0
             a.tick(none)
-        for _ in range(400):
+        for _ in range(1200):                          # K.O. 리플레이 포함
             a.tick(none)
             if a.scene.name == "vsresult":
                 break
