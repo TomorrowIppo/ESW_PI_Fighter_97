@@ -116,6 +116,7 @@ class Match:
             gauge = f.gauge
             f.__init__(f.data, x=x, facing=facing)
             f.gauge = gauge
+        self.apply_modifiers()
         self.time_left = ROUND_SECONDS * TICK_HZ
         self.winner = None
         self.time_over = False
@@ -125,6 +126,22 @@ class Match:
         self.projectiles = []
         self.super_flash = None
         self.sparks = []
+
+    def set_modifiers(self, boost=None, gauge_source=None):
+        """현실 연동 요소 (realtime.py).
+        boost        : {1/2: (체력 배율, 데미지 배율)} 보스 진짜 마감 강화
+        gauge_source : side -> 게이지 배율을 돌려주는 함수. 라운드 시작마다 한 번 불러 고정한다."""
+        self.boost = boost or {}
+        self.gauge_source = gauge_source
+        self.apply_modifiers()
+
+    def apply_modifiers(self):
+        for side, f in ((1, self.p1), (2, self.p2)):
+            hp_mult, dmg_mult = getattr(self, "boost", {}).get(side, (1.0, 1.0))
+            if (hp_mult, dmg_mult) != (1.0, 1.0):
+                f.power_up(hp_mult, dmg_mult)
+            src = getattr(self, "gauge_source", None)
+            f.gauge_mult = src(side) if src else 1.0
 
     def _shake_offset(self):
         until, mag = self.shake

@@ -19,6 +19,7 @@ from .display import H, W
 from .game import Game
 from .hud import BLACK, WHITE, _font
 from .input import A, B, CENTER, DOWN, LEFT, RIGHT, UP
+from .realtime import cpu_temp, deadline_info, overclock_mult
 
 PLAYABLE = ("kangcheol", "yuna")
 NAMES = {"kangcheol": ("KANGCHEOL", "POWER TYPE"), "yuna": ("YUNA", "SPEED TYPE"),
@@ -211,6 +212,10 @@ class VersusScene(Scene):
         if s["t"] > 30:
             _center(d, "VS", 98, f["big"], (255, 220, 0))
         _center(d, "STAGE %d / %d" % (s["stage"], s["stages"]), 6, f["small"], WHITE, outline=False)
+        if s["p2"] == "deadline":
+            info = deadline_info()
+            if info["text"]:
+                _center(d, "REAL DEADLINE " + info["text"], 222, f["small"], (255, 220, 0))
 
 
 class FightScene(Scene):
@@ -223,6 +228,20 @@ class FightScene(Scene):
         self.game = Game(p1=app.player, p2=opp, sprites=app.sprites, hud=app.hud,
                          cpu=CPUController(level=level, seed=97 + app.stage * 13 + app.tries),
                          show_boxes=app.show_boxes, show_fps=False)
+        # 차별점 : 보스는 진짜 제출 마감이 가까울수록 강해지고, 강철은 CPU 온도로 오버클럭
+        self.deadline = deadline_info() if opp == "deadline" else None
+        boost = {2: (self.deadline["hp_mult"], self.deadline["dmg_mult"])} if self.deadline else {}
+        self.temp = {"c": None, "mult": 1.0}
+
+        def gauge_source(side):
+            cid = app.player if side == 1 else opp
+            if cid != "kangcheol":
+                return 1.0
+            self.temp["c"] = cpu_temp()
+            self.temp["mult"] = overclock_mult(self.temp["c"])
+            return self.temp["mult"]
+
+        self.game.bout.match.set_modifiers(boost=boost, gauge_source=gauge_source)
 
     def tick(self, inp):
         super().tick(inp)
@@ -239,6 +258,10 @@ class FightScene(Scene):
         s = self.game.snapshot()
         s["scene"] = self.name
         s["stage"] = self.app.stage + 1
+        if self.deadline:                               # 보스 체력 바 아래 : 진짜 마감 남은 시간
+            s["boss_clock"] = deadline_info()["text"]
+        if self.temp["c"] is not None:
+            s["overclock"] = "CPU %d\u00b0C x%.1f" % (self.temp["c"], self.temp["mult"])
         return s
 
     def draw(self, img, d, s):
@@ -246,6 +269,12 @@ class FightScene(Scene):
         if bg is not None:
             img.paste(bg, (0, 0))
         self.game.draw(img, d, s)
+        f = self.app.fonts
+        if s.get("boss_clock"):
+            tw = d.textlength(s["boss_clock"], font=f["tiny"])
+            d.text((237 - tw, 31), s["boss_clock"], font=f["tiny"], fill=(255, 90, 90))
+        if s.get("overclock"):
+            d.text((3, 31), s["overclock"], font=f["tiny"], fill=(255, 200, 80))
 
 
 # ------------------------------------------------------------------ 3.4
@@ -300,6 +329,11 @@ class WarningScene(Scene):
         _center(d, "WARNING!", 82, f["big"], WHITE if on else (255, 200, 200))
         _center(d, "THE DEADLINE", 126, f["mid"], (255, 220, 0))
         _center(d, "IS APPROACHING", 148, f["mid"], (255, 220, 0))
+        info = deadline_info()
+        if info["text"]:
+            _center(d, "%s  %s" % (info["label"], info["text"]), 206, f["small"], WHITE, outline=False)
+            _center(d, "BOSS HP x%.2f  POWER x%.2f" % (info["hp_mult"], info["dmg_mult"]), 222,
+                    f["small"], (255, 200, 200), outline=False)
 
 
 class ContinueScene(Scene):
@@ -401,7 +435,8 @@ class Arcade:
             self.sprites = None
         self.hud = hud or HUD()
         self.show_boxes = show_boxes
-        self.fonts = {"small": _font(11), "mid": _font(15), "big": _font(26), "huge": _font(56)}
+        self.fonts = {"tiny": _font(9), "small": _font(11), "mid": _font(15), "big": _font(26),
+                      "huge": _font(56)}
         self.player = PLAYABLE[0]
         self.stages = stages_for(self.player)
         self.stage = 0

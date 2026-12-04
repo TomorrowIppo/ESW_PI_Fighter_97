@@ -131,6 +131,7 @@ class Fighter:
         self.max_hp = data["hp"]
         self.hp = self.max_hp
         self.gauge = 0
+        self.gauge_mult = 1.0            # 게이지 충전 배율 (강철 CPU 온도 오버클럭)
         self.x = float(x)
         self.y = 0.0                   # 땅 위 높이 (0 = 땅)
         self.vx = 0.0
@@ -191,7 +192,14 @@ class Fighter:
         self.events.append("attack:" + name)
 
     def add_gauge(self, amount):
-        self.gauge = min(GAUGE_MAX, self.gauge + amount)
+        self.gauge = min(GAUGE_MAX, self.gauge + int(round(amount * self.gauge_mult)))
+
+    def power_up(self, hp_mult=1.0, dmg_mult=1.0):
+        """보스 강화 (진짜 마감 연동) : 최대 체력과 모든 기술 데미지를 배율만큼."""
+        self.max_hp = int(round(self.data["hp"] * hp_mult))
+        self.hp = self.max_hp
+        for name, mv in self.moves.items():
+            mv.damage = int(round(self.data["moves"][name]["damage"] * dmg_mult))
 
     def take_hit(self, stun_ticks, knockdown=False, launch=None, direction=1):
         """피격 처리 (2.2에서 호출). 데미지 계산은 판정 쪽에서.
