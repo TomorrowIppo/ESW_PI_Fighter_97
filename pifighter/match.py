@@ -11,7 +11,7 @@ from .projectile import Projectile
 
 ROUND_SECONDS = 99
 SUPER_FREEZE = 40        # 초필살기 발동 순간 화면 정지 (틱)
-SPARK_TICKS = 9          # 타격 불꽃 표시 시간 (3프레임 x 3틱)
+SPARK_TICKS = 12         # 타격 불꽃 표시 시간 (4프레임 x 3틱)
 
 
 class Match:
@@ -65,7 +65,7 @@ class Match:
             for h in self.last_hits:
                 d = h["defender"]
                 fx = d.x - d.facing * d.data["width"] * 0.4
-                kind = "guard" if h["blocked"] else "hit"
+                kind = "guard" if h["blocked"] else ("counter" if h["counter"] else "hit")
                 if h["clash"]:
                     fx, kind = (p1.x + p2.x) / 2.0, "hit"
                 self.sparks.append((fx, d.y + d.data["height"] * 0.6, kind, self.tick_no))
