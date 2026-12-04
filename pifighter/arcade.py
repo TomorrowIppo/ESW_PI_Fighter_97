@@ -49,11 +49,6 @@ def stages_for(player):
 
 def _center(d, text, y, font, color, outline=True):
     tw = d.textlength(text, font=font)
-    size = getattr(font, "size", 0)
-    while tw > W - 8 and size > 8:              # 화면보다 긴 글자는 줄여서 한 줄에
-        size -= 1
-        font = _font(size)
-        tw = d.textlength(text, font=font)
     x = (W - tw) / 2
     if outline:
         for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
@@ -254,12 +249,8 @@ class VersusScene(Scene):
                 f["small"], WHITE, outline=False)
         if s["p2"] == "deadline":
             info = deadline_info()
-            line, col = {"on_time": ("SUBMITTED ON TIME! BOSS WEAKENED", (120, 255, 140)),
-                         "late": ("SUBMITTED LATE...", (255, 200, 120)),
-                         "overdue": ("OVERDUE! \"YOU MISSED ME\"", (255, 80, 80))}.get(
-                info["state"], ("REAL DEADLINE " + info["text"], (255, 220, 0)))
             if info["text"]:
-                _center(d, line, 222, f["small"], col)
+                _center(d, "REAL DEADLINE " + info["text"], 222, f["small"], (255, 220, 0))
 
 
 class FightScene(Scene):
@@ -381,11 +372,9 @@ class WarningScene(Scene):
         _center(d, "IS APPROACHING", 148, f["mid"], (255, 220, 0))
         info = deadline_info()
         if info["text"]:
-            _center(d, info["text"] if info["state"] in ("on_time", "late") else
-                    "%s  %s" % (info["label"], info["text"]), 206, f["small"], WHITE, outline=False)
-            weak = info["hp_mult"] < 1.0
+            _center(d, "%s  %s" % (info["label"], info["text"]), 206, f["small"], WHITE, outline=False)
             _center(d, "BOSS HP x%.2f  POWER x%.2f" % (info["hp_mult"], info["dmg_mult"]), 222,
-                    f["small"], (140, 255, 160) if weak else (255, 200, 200), outline=False)
+                    f["small"], (255, 200, 200), outline=False)
 
 
 class ContinueScene(Scene):
