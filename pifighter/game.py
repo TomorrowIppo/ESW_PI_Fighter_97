@@ -14,7 +14,7 @@ from .render import FrameComposer
 from .replay import Recorder, Replay, load, state_digest
 from .rounds import Bout
 from .sprites import SpriteBank
-from .view import (FONT, GROUND, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
+from .view import (GROUND, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
                    plain_background)
 
 QUIT_TICKS = 180      # A+B 3초 = 종료
@@ -114,7 +114,7 @@ class Game:
                 name = ("breakpoint" if p["freeze"] else "solder") + str((p["age"] // 6) % 2)
                 self.sprites.draw_fx(img, name, p["x"], GROUND - p["y"] - p["h"] / 2.0, p["facing"])
             for x, y, kind, age in s.get("sparks", ()):
-                self.sprites.draw_fx(img, "%s%d" % (kind, min(2, age // 3)), x, GROUND - y)
+                self.sprites.draw_fx(img, "%s%d" % (kind, min(3, age // 3)), x, GROUND - y)
         draw_boxes(d, s["boxes"])
 
     def _draw_ui(self, img, d, s):
@@ -122,9 +122,7 @@ class Game:
         popup = s["popup"]
         if s.get("super_flash"):
             popup = "SUPER!"
-        if popup:
-            tw = d.textlength(popup, font=FONT)
-            d.text(((240 - tw) / 2, 60), popup, font=FONT, fill=(255, 200, 0))
+        self.hud.draw_popup(d, popup)
         self.fps.draw(img, d)
 
     def render(self, s, _n):

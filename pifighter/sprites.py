@@ -78,11 +78,9 @@ class SpriteBank:
             self.characters[cid] = CharacterSprites(meta, sheet)
         self.background = Image.open(os.path.join(path, manifest["background"])).convert("RGB")
         fx = Image.open(os.path.join(path, manifest["effects"])).convert("RGBA")
-        size = manifest["effects_meta"]["size"]
-        self.fx_size = size
         self.fx = {}
-        for name, (x, y) in manifest["effects_meta"]["frames"].items():
-            img = fx.crop((x, y, x + size, y + size))
+        for name, (x, y, w, h) in manifest["effects_meta"]["frames"].items():
+            img = fx.crop((x, y, x + w, y + h))
             self.fx[name] = (img, img.transpose(Image.FLIP_LEFT_RIGHT))
 
     def has(self, cid):
@@ -91,5 +89,4 @@ class SpriteBank:
     def draw_fx(self, img, name, cx, cy, facing=1):
         right, left = self.fx[name]
         frame = left if facing < 0 else right
-        h = self.fx_size // 2
-        img.paste(frame, (int(cx) - h, int(cy) - h), frame)
+        img.paste(frame, (int(cx) - frame.width // 2, int(cy) - frame.height // 2), frame)

@@ -58,7 +58,8 @@ class HUD:
         self.f_timer = _font(20)
         self.f_name = _font(10)
         self.f_small = _font(9)
-        self.f_banner = _font(28)
+        self.f_banner = _font(20)          # 실기에서 28은 너무 커서 20으로 (긴 글자는 더 줄임)
+        self.f_popup = _font(18)
         # 플레이어별 잔상 상태 : [표시 중인 잔상 비율, 마지막으로 체력이 줄어든 틱, 이전 체력]
         self._trail = {1: [1.0, -999, None], 2: [1.0, -999, None]}
 
@@ -156,16 +157,31 @@ class HUD:
                 d.ellipse((cx - 4, 20, cx + 4, 28), outline=WHITE,
                           fill=(255, 200, 0) if on else (40, 40, 40))
 
+    def outlined(self, d, text, y, font, color):
+        """검은 외곽선 글자를 가로 가운데에. 화면보다 길면 글자를 줄인다."""
+        tw = d.textlength(text, font=font)
+        size = getattr(font, "size", 20)
+        while tw > W - 12 and size > 10:
+            size -= 2
+            font = _font(size)
+            tw = d.textlength(text, font=font)
+        x = (W - tw) / 2
+        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-2, -2), (2, 2), (-2, 2), (2, -2)):
+            d.text((x + dx, y + dy), text, font=font, fill=BLACK)
+        d.text((x, y), text, font=font, fill=color)
+
+    def draw_popup(self, d, text):
+        """COUNTER! / CLASH! / SUPER! 같은 짧은 알림 (실기 피드백으로 크게)."""
+        if text:
+            color = (255, 70, 40) if text == "COUNTER!" else (255, 220, 0)
+            self.outlined(d, text, 48, self.f_popup, color)
+
     def draw_banner(self, d, text, tick):
         if not text:
             return
-        tw = d.textlength(text, font=self.f_banner)
-        x, y = (W - tw) / 2, 92
         color = (255, 60, 40) if text in ("K.O.", "DOUBLE K.O.") else (
             (255, 220, 0) if text in ("FIGHT!", "TIME OVER") else WHITE)
-        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-2, -2), (2, 2), (-2, 2), (2, -2)):
-            d.text((x + dx, y + dy), text, font=self.f_banner, fill=BLACK)
-        d.text((x, y), text, font=self.f_banner, fill=color)
+        self.outlined(d, text, 92, self.f_banner, color)
 
     def draw(self, _img, d, snap):
         tick = snap.get("tick", 0)

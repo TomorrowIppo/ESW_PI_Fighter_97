@@ -233,44 +233,91 @@ def background():
 
 
 def effects():
-    """공용 이펙트 시트 : 타격 불꽃 3프레임, 가드 불꽃 3프레임, 장풍 2종 x 2프레임 (각 24x24)."""
-    S = 24
-    sheet = Image.new("RGBA", (S * 4, S * 3), (0, 0, 0, 0))
-    meta = {"size": S, "frames": {}}
+    """공용 이펙트 시트 (WBS 5.2, 실기 피드백 "이펙트가 너무 작다" 반영해 키움)
+    - 타격 불꽃 48px x 4프레임, 카운터 불꽃 56px x 4프레임, 가드 불꽃 44px x 4프레임
+    - 장풍 32px x 2종 x 2프레임 (꼬리 포함)
+    프레임마다 크기가 달라 sprites.json 에 [x, y, 폭, 높이] 로 기록한다."""
+    items = []
 
-    def spark(i, col, core):
-        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    def spark(i, size, col, core, rays=10, ring=False):
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
-        r = 4 + i * 4
-        for k in range(8):
-            a = math.radians(k * 45 + i * 10)
-            ln = r if k % 2 == 0 else r * 0.55
-            d.line((12, 12, 12 + math.cos(a) * ln, 12 + math.sin(a) * ln), fill=col + (255,), width=2)
-        d.ellipse((12 - 3 + i, 12 - 3 + i, 12 + 3 - i, 12 + 3 - i), fill=core + (255,))
+        c = size / 2.0
+        r = size * (0.22 + 0.09 * i)
+        fade = 255 - i * 45
+        if i == 0:                                       # 첫 프레임 : 하얀 섬광
+            d.ellipse((c - r * 0.9, c - r * 0.9, c + r * 0.9, c + r * 0.9), fill=(255, 255, 255, 235))
+        for k in range(rays):
+            a = math.radians(k * 360.0 / rays + i * 9)
+            ln = r * (1.0 if k % 2 == 0 else 0.6)
+            w = 4 if k % 2 == 0 else 3
+            p0 = (c + math.cos(a) * r * 0.25, c + math.sin(a) * r * 0.25)
+            p1 = (c + math.cos(a) * ln, c + math.sin(a) * ln)
+            d.line((p0, p1), fill=OUTLINE[:3] + (fade,), width=w + 2)
+            d.line((p0, p1), fill=col + (fade,), width=w)
+        if ring and i >= 1:
+            rr = r * 1.15
+            d.ellipse((c - rr, c - rr, c + rr, c + rr), outline=col + (fade,), width=3)
+        cr = max(2, int(size * 0.12) - i * 2)
+        d.ellipse((c - cr, c - cr, c + cr, c + cr), fill=core + (fade,))
         return img
 
-    def blob(i, freeze):
-        img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    def guard(i, size=44):
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
+        c = size / 2.0
+        r = size * (0.28 + 0.06 * i)
+        fade = 255 - i * 50
+        for w, col in ((7, OUTLINE[:3]), (5, (100, 200, 255)), (2, (230, 250, 255))):
+            d.arc((c - r, c - r, c + r, c + r), 110, 250, fill=col + (fade,), width=w)
+        for k in range(4):
+            a = math.radians(150 + k * 20)
+            d.line((c + math.cos(a) * r, c + math.sin(a) * r, c + math.cos(a) * (r + 6 + i * 2),
+                    c + math.sin(a) * (r + 6 + i * 2)), fill=(180, 230, 255, fade), width=2)
+        return img
+
+    def blob(i, freeze, size=32):
+        img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        c = size / 2.0
         if freeze:
-            d.ellipse((5, 5, 19, 19), fill=(80, 160, 255, 255), outline=(220, 240, 255, 255))
-            d.ellipse((2 - i, 2 - i, 22 + i, 22 + i), outline=(150, 210, 255, 255))
-            d.line((12, 8, 12, 16), fill=(255, 255, 255, 255), width=2)       # 일시정지 표시
+            rr = 11 + i
+            d.ellipse((c - rr - 3, c - rr - 3, c + rr + 3, c + rr + 3), outline=(150, 210, 255, 200), width=2)
+            d.ellipse((c - rr, c - rr, c + rr, c + rr), fill=(70, 150, 255, 255), outline=(220, 240, 255, 255), width=2)
+            d.rectangle((c - 5, c - 6, c - 2, c + 6), fill=(255, 255, 255, 255))   # 일시정지 표시
+            d.rectangle((c + 2, c - 6, c + 5, c + 6), fill=(255, 255, 255, 255))
         else:
-            d.ellipse((7, 7, 19, 17), fill=(205, 205, 215, 255), outline=(60, 60, 70, 255))
-            d.ellipse((10, 9, 13, 11), fill=(255, 255, 255, 255))
-            for k in range(3):
-                d.line((6 - k * 2 - i, 11 + k, 2 - k * 2 - i, 11 + k), fill=(255, 150, 40, 255), width=1)
+            for k in range(4):                                                   # 불꽃 꼬리
+                x0 = 2 + k * 3 - i * 2
+                d.line((x0, c - 3 + k * 2, c - 6, c - 3 + k * 2), fill=(255, 120 + k * 30, 30, 255), width=2)
+            d.ellipse((c - 9, c - 8, c + 9, c + 8), fill=(205, 205, 215, 255), outline=OUTLINE, width=2)
+            d.ellipse((c - 4, c - 5, c + 1, c - 1), fill=(255, 255, 255, 255))
         return img
 
-    items = [("hit%d" % i, spark(i, (255, 210, 60), (255, 255, 255))) for i in range(3)]
-    items += [("guard%d" % i, spark(i, (100, 200, 255), (230, 250, 255))) for i in range(3)]
-    items += [("solder%d" % i, blob(i, False)) for i in range(2)]
-    items += [("breakpoint%d" % i, blob(i, True)) for i in range(2)]
-    for n, (name, img) in enumerate(items):
-        x, y = (n % 4) * S, (n // 4) * S
-        sheet.paste(img, (x, y), img)
-        meta["frames"][name] = [x, y]
+    for i in range(4):
+        items.append(("hit%d" % i, spark(i, 48, (255, 210, 60), (255, 255, 255))))
+    for i in range(4):
+        items.append(("counter%d" % i, spark(i, 56, (255, 70, 40), (255, 240, 120), rays=12, ring=True)))
+    for i in range(4):
+        items.append(("guard%d" % i, guard(i)))
+    for i in range(2):
+        items.append(("solder%d" % i, blob(i, False)))
+        items.append(("breakpoint%d" % i, blob(i, True)))
+
+    width = 240
+    x = y = row_h = 0
+    places = []
+    for name, img in items:
+        if x + img.width > width:
+            x, y, row_h = 0, y + row_h, 0
+        places.append((name, img, x, y))
+        x += img.width
+        row_h = max(row_h, img.height)
+    sheet = Image.new("RGBA", (width, y + row_h), (0, 0, 0, 0))
+    meta = {"frames": {}}
+    for name, img, px, py in places:
+        sheet.paste(img, (px, py), img)
+        meta["frames"][name] = [px, py, img.width, img.height]
     return sheet, meta
 
 

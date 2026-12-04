@@ -50,9 +50,11 @@ class SpriteTest(unittest.TestCase):
         self.assertTrue(all(img.getpixel((x, 205)) == (0, 0, 0) for x in range(240)))
 
     def test_effects_present(self):
-        for name in ("hit0", "hit2", "guard1", "solder0", "breakpoint1"):
+        for name in ("hit0", "hit3", "counter3", "guard1", "solder0", "breakpoint1"):
             self.assertIn(name, self.bank.fx)
         self.assertEqual(self.bank.background.size, (240, 240))
+        self.assertGreaterEqual(self.bank.fx["hit0"][0].width, 48)      # 실기 피드백 : 이펙트 키움
+        self.assertGreaterEqual(self.bank.fx["solder0"][0].width, 32)
 
 
 if __name__ == "__main__":
