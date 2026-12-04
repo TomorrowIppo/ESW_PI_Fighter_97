@@ -3,6 +3,8 @@
 판정 스레드(tick)  : 입력 읽기 -> P2 입력(CPU) -> Bout.tick -> 이벤트 처리
 렌더(render)       : 스냅샷 -> 배경 / 캐릭터 / 이펙트 / HUD 합성 -> 전송
 """
+from collections import deque
+
 from .cpu import CPUController
 from .dirty import DirtyPresenter
 from .display import Display
@@ -12,12 +14,18 @@ from .input import A, B, LEFT, RIGHT, HoldDetector, InputReader, InputState
 from .metrics import FpsCounter
 from .render import FrameComposer
 from .replay import Recorder, Replay, load, state_digest
-from .rounds import Bout
+from .rounds import FIGHT, FINISH, WINS_NEEDED, Bout
 from .sprites import SpriteBank
 from .view import (GROUND, collect_boxes, draw_boxes, draw_fighter_box, draw_projectiles,
                    plain_background)
 
 QUIT_TICKS = 180      # A+B 3초 = 종료
+
+# K.O. 슬로 리플레이 : 경기를 끝내는 K.O. 때, K.O. 직전 장면을 느린 속도로 다시 보여 준다
+REPLAY_BUFFER = 150   # 기억해 두는 틱 수 (약 2.5초)
+REPLAY_SLOW = 2       # 한 장면을 몇 틱 동안 보여 줄지 (2 = 0.5배속)
+REPLAY_START = 45     # K.O. 뒤 몇 틱 지나서 리플레이를 시작할지 (쓰러지는 장면까지 담기)
+REPLAY_SKIP_AFTER = 20
 
 
 def idle_cpu(n, me, opp):
@@ -68,6 +76,10 @@ class Game:
         self.quit_hold = HoldDetector((A, B), ticks=QUIT_TICKS)
         self.loop = None
         self.popup = None          # (글자, 사라질 틱)
+        self.history = deque(maxlen=REPLAY_BUFFER)   # 리플레이용 최근 화면 상태 (판정 스레드에서 기록)
+        self.replay_frames = None  # 재생 중이면 장면 목록
+        self.replay_t = 0
+        self.replayed_round = None
 
     # ---------------------------------------------------------- 판정 스레드
     def tick(self, n):
@@ -86,8 +98,27 @@ class Game:
         if self.replay is not None and self.replay.i > len(self.replay.frames) + 60:
             self.loop.stop()          # 재생이 끝나고 1초 뒤 종료
 
+    def _replay_trigger(self):
+        """경기를 끝내는 K.O. 인가 (마지막 라운드의 K.O. 만 다시 보여 준다)."""
+        b = self.bout
+        return (b.phase == FINISH and b.finish_kind == "KO" and b.round_winner
+                and b.wins[b.round_winner - 1] + 1 >= WINS_NEEDED
+                and b.phase_t == REPLAY_START and self.replayed_round != b.round)
+
     def step(self, i1, i2, n):
         """한 틱 진행 (아케이드 모드에서도 이걸 부른다)."""
+        if self.replay_frames is not None:
+            # 리플레이 중 : 대전은 멈춰 두고 기억한 장면을 느리게 넘긴다. A 로 건너뛰기
+            self.replay_t += 1
+            done = self.replay_t // REPLAY_SLOW >= len(self.replay_frames)
+            if done or (self.replay_t > REPLAY_SKIP_AFTER and i1 is not None and i1.pressed_any(A)):
+                self.replay_frames = None
+            return []
+        if self._replay_trigger():
+            self.replay_frames = list(self.history)
+            self.replay_t = 0
+            self.replayed_round = self.bout.round
+            return []
         hits = self.bout.tick(i1, i2)
         for h in hits:
             kind = "clash" if h["clash"] else ("block" if h["blocked"] else ("counter" if h["counter"] else "hit"))
@@ -100,9 +131,20 @@ class Game:
                 text = None
             if text:
                 self.popup = (text, self.bout.match.tick_no + 45)
+        if self.bout.phase in (FIGHT, FINISH):
+            self.history.append(self._live_snapshot())
         return hits
 
     def snapshot(self):
+        if self.replay_frames is not None:
+            frames = self.replay_frames
+            s = dict(frames[min(len(frames) - 1, self.replay_t // REPLAY_SLOW)])
+            s["replay"] = True
+            s["replay_t"] = self.replay_t
+            return s
+        return self._live_snapshot()
+
+    def _live_snapshot(self):
         s = self.bout.hud_snapshot()
         # 보스 타임 아웃 예고 (발생 구간 동안 화면 테두리 경고)
         s["warning"] = any(f["move"] and f["phase"] == "startup" and
@@ -171,6 +213,14 @@ class Game:
             if (s["tick"] // 6) % 2 == 0:
                 d.rectangle((0, 30, 239, 219), outline=(255, 40, 40), width=4)
         self.hud.draw_popup(d, popup)
+        if s.get("replay"):                      # 리플레이 : 위아래 검은 띠 + REPLAY
+            d.rectangle((0, 0, 239, 27), fill=(0, 0, 0))
+            d.rectangle((0, 213, 239, 239), fill=(0, 0, 0))
+            if (s["replay_t"] // 20) % 2 == 0:
+                d.ellipse((8, 9, 18, 19), fill=(230, 30, 30))
+            self.hud.outlined(d, "REPLAY", 4, self.hud.f_popup, (255, 255, 255))
+            d.text((200, 220), "x0.5", font=self.hud.f_name, fill=(200, 200, 200))
+            d.text((8, 220), "A : SKIP", font=self.hud.f_name, fill=(150, 150, 150))
         if s.get("callout"):                     # 필살기 이름 (오버클럭 어퍼 등)
             self.hud.outlined(d, s["callout"], 70, self.hud.f_popup, (120, 230, 255))
         self.fps.draw(img, d)
