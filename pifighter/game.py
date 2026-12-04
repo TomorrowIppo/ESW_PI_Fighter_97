@@ -60,6 +60,7 @@ class Game:
         background = self.sprites.background if self.sprites is not None else plain_background()
         # 같은 캐릭터끼리 붙으면 P2 는 다른 색 (WBS 3.4 미러전)
         self.p2_alt = self.bout.match.p1.data["id"] == self.bout.match.p2.data["id"]
+        self._dark_bg = None
         self.comp = FrameComposer(background)
         self.comp.add("fighters", self._draw_fighters)
         self.comp.add("effects", self._draw_effects)
@@ -119,10 +120,28 @@ class Game:
 
     # ---------------------------------------------------------- 렌더
     def _draw_fighters(self, img, d, s):
-        for side, f in ((1, s["p1"]), (2, s["p2"])):
+        ox, oy = s.get("shake", (0, 0))
+        if s.get("super_flash") and self.sprites is not None:
+            # 초필살기 발동 정지 동안 배경을 어둡게 (정지 화면이라 첫 틀만 전체 전송)
+            if self._dark_bg is None:
+                self._dark_bg = self.sprites.background.point(lambda v: v * 2 // 7)
+            img.paste(self._dark_bg, (0, 0))
+        m = self.bout.match
+        flash = s.get("flash", (False, False))
+        for side, f, fighter in ((1, s["p1"], m.p1), (2, s["p2"], m.p2)):
             if self.sprites is not None and self.sprites.has(f["id"]):
                 cs = self.sprites.alt(f["id"]) if side == 2 and s.get("p2_alt") else self.sprites.characters[f["id"]]
-                cs.draw(img, f, GROUND, s["tick"])
+                extra = fighter.moves[f["move"]].extra if f["move"] in fighter.moves else {}
+                ghost = 10 if (f["state"] == "ATTACK" and extra.get("ghost") and f["phase"] != "recovery") else None
+                # 흔들림은 맞은 쪽만 크게, 때린 쪽은 그대로 (타격감)
+                sx, sy = (ox, oy) if flash[side - 1] or s.get("shake") != (0, 0) and f["state"] in ("HIT", "DOWN") else (0, 0)
+                cs.draw(img, f, GROUND, s["tick"], ox=sx, oy=sy, flash=flash[side - 1], ghost_dx=ghost)
+                if extra.get("fx") and f["phase"] == "active":
+                    name = "%s%d" % (extra["fx"], (f["t"] // 2) % 4)
+                    if name in self.sprites.fx:
+                        fr = self.sprites.fx[name][0]
+                        self.sprites.draw_fx(img, name, f["x"] + f["facing"] * 12,
+                                             GROUND - f["y"] - fr.height // 2 + 4)
             else:
                 draw_fighter_box(d, f)
 
@@ -137,8 +156,9 @@ class Game:
                     self.sprites.draw_fx(img, name, p["x"], GROUND - p["y"] - p["h"] / 2.0, p["facing"])
                 else:
                     draw_projectiles(d, [p])
+            ox, oy = s.get("shake", (0, 0))
             for x, y, kind, age in s.get("sparks", ()):
-                self.sprites.draw_fx(img, "%s%d" % (kind, min(3, age // 3)), x, GROUND - y)
+                self.sprites.draw_fx(img, "%s%d" % (kind, min(3, age // 3)), x + ox, GROUND - y + oy)
         draw_boxes(d, s["boxes"])
 
     def _draw_ui(self, img, d, s):
@@ -151,6 +171,8 @@ class Game:
             if (s["tick"] // 6) % 2 == 0:
                 d.rectangle((0, 30, 239, 219), outline=(255, 40, 40), width=4)
         self.hud.draw_popup(d, popup)
+        if s.get("callout"):                     # 필살기 이름 (오버클럭 어퍼 등)
+            self.hud.outlined(d, s["callout"], 70, self.hud.f_popup, (120, 230, 255))
         self.fps.draw(img, d)
 
     def render(self, s, _n):

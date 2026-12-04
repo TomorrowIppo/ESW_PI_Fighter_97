@@ -12,6 +12,9 @@ from .projectile import spawn
 ROUND_SECONDS = 99
 SUPER_FREEZE = 40        # 초필살기 발동 순간 화면 정지 (틱)
 SPARK_TICKS = 12         # 타격 불꽃 표시 시간 (4프레임 x 3틱)
+SHAKE_TICKS = 8          # 강한 타격 시 캐릭터·이펙트 흔들림 (배경·HUD 는 그대로 → 부분 갱신 유지)
+FLASH_TICKS = 3          # 맞은 쪽 하얗게 번쩍임
+CALLOUT_TICKS = 60       # 필살기 이름 표시
 
 
 class Match:
@@ -28,6 +31,9 @@ class Match:
         self.projectiles = []
         self.super_flash = None                    # (발동한 쪽 1/2, 끝나는 틱)
         self.sparks = []                           # 타격·가드 불꽃 (x, 높이, 종류, 시작 틱)
+        self.shake = (0, 0)                        # (끝나는 틱, 세기 px)
+        self.flash = [0, 0]                        # P1/P2 번쩍임 끝나는 틱
+        self.callout = (None, 0)                   # (필살기 이름, 끝나는 틱)
         self._held_press = [frozenset(), frozenset()]   # 히트스톱 중 눌린 버튼 (풀린 뒤 반영)
 
     def tick(self, i1, i2):
@@ -70,6 +76,20 @@ class Match:
                 if h["clash"]:
                     fx, kind = (p1.x + p2.x) / 2.0, "hit"
                 self.sparks.append((fx, d.y + d.data["height"] * 0.6, kind, self.tick_no))
+                if h["clash"] or h["blocked"]:
+                    continue
+                mv = h["move"]
+                side = 2 if d is p2 else 1
+                self.flash[side - 1] = self.tick_no + FLASH_TICKS + self.hitstop
+                heavy = h["damage"] >= 100 or h["counter"] or mv.extra.get("launch") or d.hp == 0
+                if heavy:
+                    mag = 4 if (mv.extra.get("callout") or d.hp == 0) else 2
+                    self.shake = (self.tick_no + self.hitstop + SHAKE_TICKS, mag)
+                if mv.extra.get("callout"):
+                    self.callout = (mv.extra["callout"], self.tick_no + CALLOUT_TICKS)
+        for f in (p1, p2):
+            if "down_land" in f.events:                 # 쓰러져 땅에 닿을 때 먼지
+                self.sparks.append((f.x, 6, "dust", self.tick_no))
         self.sparks = [sp for sp in self.sparks if self.tick_no - sp[3] < SPARK_TICKS]
         for side, f in ((1, p1), (2, p2)):
             if any(e.startswith("super:") for e in f.events):
@@ -106,6 +126,13 @@ class Match:
         self.super_flash = None
         self.sparks = []
 
+    def _shake_offset(self):
+        until, mag = self.shake
+        if self.tick_no >= until:
+            return (0, 0)
+        k = self.tick_no % 4                       # 좌우·위아래로 번갈아
+        return ((mag, -mag, mag // 2, -mag // 2)[k], (0, mag // 2, -mag // 2, 0)[k])
+
     @property
     def seconds_left(self):
         """화면 표시용 남은 초 (올림 : 99.0~98.01초 동안 99)."""
@@ -120,6 +147,9 @@ class Match:
                 "projectiles": [pr.snapshot() for pr in self.projectiles],
                 "sparks": [(x, y, k, self.tick_no - t0) for x, y, k, t0 in self.sparks
                            if self.tick_no - t0 < SPARK_TICKS],
+                "shake": self._shake_offset(),
+                "flash": (self.tick_no < self.flash[0], self.tick_no < self.flash[1]),
+                "callout": self.callout[0] if self.tick_no < self.callout[1] else None,
                 "super_flash": self.super_flash[0] if self.super_flash and self.tick_no < self.super_flash[1] else None}
 
 
