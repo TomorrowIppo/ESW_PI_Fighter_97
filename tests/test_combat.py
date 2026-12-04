@@ -172,3 +172,24 @@ class CombatTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpperRangeTest(unittest.TestCase):
+    """실기 피드백 : 오버클럭 어퍼 판정이 너무 위로만 좁다 -> 앞으로 길게."""
+
+    def upper(self, gap, p2_input=None):
+        m = Match(x1=100, x2=100 + gap)
+        for i in (inp(RIGHT), NONE, inp(J_DOWN), inp(J_DOWN, RIGHT, pressed=(A,))):
+            m.tick(i, p2_input or NONE)
+        hits = []
+        for _ in range(15):
+            hits += m.tick(NONE, p2_input or NONE)
+        return hits
+
+    def test_reaches_far(self):
+        self.assertTrue(self.upper(70))          # 예전에는 45px 까지만
+        self.assertFalse(self.upper(90))
+
+    def test_still_anti_air(self):
+        hits = self.upper(36, p2_input=inp(UP))
+        self.assertTrue(hits)

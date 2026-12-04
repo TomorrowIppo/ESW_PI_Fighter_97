@@ -66,7 +66,7 @@ POSES = {
     "c_guard": dict(lean=8, drop=17, af=(25, -80), ab=(15, -70), lf=(20, 110), lb=(80, 165)),
     "hit0":    dict(lean=-16, drop=2, af=(150, 170), ab=(160, 185), lf=(72, 96), lb=(108, 90)),
     "hit1":    dict(lean=-24, drop=4, af=(165, 190), ab=(175, 200), lf=(66, 96), lb=(114, 92)),
-    "upper":   dict(lean=8, drop=0, af=(-82, -92), ab=(110, 60), lf=(80, 96), lb=(116, 86)),
+    "upper":   dict(lean=14, drop=0, af=(-38, -58), ab=(120, 70), lf=(62, 100), lb=(124, 84)),   # 앞으로 뻗으며 올려침
     "shoot":   dict(lean=10, drop=4, af=(-4, 0), ab=(6, 2), lf=(64, 100), lb=(120, 80)),
     "dash":    dict(lean=26, drop=6, af=(-12, -4), ab=(150, 170), lf=(48, 108), lb=(140, 150)),
     "super":   dict(lean=0, drop=2, af=(-60, -80), ab=(-120, -100), lf=(70, 100), lb=(110, 80)),
@@ -174,7 +174,7 @@ ANIMS = {
     "crouch": ["crouch"], "crouch_punch": ["crouch", "c_punch", "crouch"],
     "crouch_kick": ["crouch", "c_kick", "crouch"],
     "jump": ["jump"], "guard": ["guard"], "crouch_guard": ["c_guard"],
-    "hit": ["hit0", "hit1"], "upper": ["crouch", "upper", "idle0"],
+    "hit": ["hit0", "hit1"], "upper": ["crouch", "upper", "punch_r"],
     "shoot": ["punch_s", "shoot", "shoot"], "dash": ["punch_s", "dash", "punch_r"],
     "super": ["super", "dash", "upper"],
 }
