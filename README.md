@@ -122,6 +122,8 @@ gantt
 - [프로젝트 제안서](docs/proposal.md)
 - [FPS 벤치마크](bench/README.md)
 - [프레임 데이터](docs/frame_data.md)
+- [최적화 결과 정리](docs/optimization.md)
+- [실기 플레이 테스트 기록](docs/playtest.md)
 
 ## 실행
 
