@@ -26,8 +26,10 @@
 """
 import threading
 import time
+from collections import deque
 
 TICK_HZ = 60
+STATS_WINDOW = 10 * 60 * TICK_HZ   # 통계는 최근 10분 치만 보관 (장시간 실행 시 메모리 증가 방지, WBS 6.2)
 
 
 class LoopStats:
@@ -43,8 +45,8 @@ class LoopStats:
         self.frames = 0
         self.skipped = 0        # 화면에 그려지지 않고 지나간 틱 수
         self.dropped = 0        # 너무 밀려서 아예 버린 틱 수 (정상이면 0)
-        self.late_ms = []       # 틱마다 마감 대비 지연
-        self.render_ms = []     # 프레임마다 렌더(합성+전송) 시간
+        self.late_ms = deque(maxlen=STATS_WINDOW)     # 틱마다 마감 대비 지연
+        self.render_ms = deque(maxlen=STATS_WINDOW)   # 프레임마다 렌더(합성+전송) 시간
 
     def elapsed(self):
         end = self.end if self.end is not None else time.perf_counter()
