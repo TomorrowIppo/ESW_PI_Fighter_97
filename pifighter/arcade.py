@@ -92,17 +92,11 @@ class TitleScene(Scene):
             self.coin_t = self.t
             return None
         if self.coin and self.t - self.coin_t > 10 and inp.pressed_any(A):
-            self.app.mode = "arcade"
-            return SelectScene(self.app)
-        p2 = self.app.p2_input
-        if self.app.phone_connected() and p2 is not None and p2.pressed_any(A) and self.t > 20:
-            self.app.mode = "vs"                       # 폰으로 2P 가 들어오면 사람 대 사람 대전
             return SelectScene(self.app)
         return None
 
     def snapshot(self):
-        return {"scene": self.name, "t": self.t, "coin": self.coin,
-                "phone": self.app.phone_connected(), "url": self.app.phone_url}
+        return {"scene": self.name, "t": self.t, "coin": self.coin}
 
     def draw(self, img, d, s):
         f = self.app.fonts
@@ -121,11 +115,6 @@ class TitleScene(Scene):
             _center(d, "CREDIT 1", 178, f["small"], (180, 180, 200), outline=False)
         elif blink:
             _center(d, "INSERT COIN", 150, f["mid"], (255, 220, 0))
-        if s.get("phone"):
-            _center(d, "2P PHONE READY - PRESS A ON PHONE", 198, f["small"], (120, 220, 255), outline=False)
-        elif s.get("url"):
-            _center(d, "2P PHONE : " + s["url"].replace("http://", ""), 198, f["small"], (150, 150, 190),
-                    outline=False)
         _center(d, "(c) 2026 KAU ESW", 218, f["small"], (120, 120, 150), outline=False)
 
 
@@ -138,51 +127,32 @@ class SelectScene(Scene):
         self.cursor = 0
         self.chosen = None
         self.chosen_t = 0
-        self.vs = app.mode == "vs"
-        self.cursor2 = 1
-        self.chosen2 = None if self.vs else "-"
 
     def tick(self, inp):
         super().tick(inp)
-        if self.chosen is not None and self.chosen2 is not None:
+        if self.chosen is not None:
             if self.t - self.chosen_t >= 40:
-                if self.vs:
-                    self.app.start_vs(self.chosen, self.chosen2)
-                else:
-                    self.app.start_arcade(self.chosen)
+                self.app.start_arcade(self.chosen)
                 return VersusScene(self.app)
             return None
-        timeout = self.t >= SELECT_TICKS
-        if self.chosen is None:
-            if inp.pressed_any(LEFT):
-                self.cursor = (self.cursor - 1) % len(PLAYABLE)
-            elif inp.pressed_any(RIGHT):
-                self.cursor = (self.cursor + 1) % len(PLAYABLE)
-            if (self.t > 15 and inp.pressed_any(A)) or timeout:
-                self.chosen = PLAYABLE[self.cursor]
-                self.chosen_t = self.t
-        p2 = self.app.p2_input
-        if self.chosen2 is None and p2 is not None:
-            if p2.pressed_any(LEFT):
-                self.cursor2 = (self.cursor2 - 1) % len(PLAYABLE)
-            elif p2.pressed_any(RIGHT):
-                self.cursor2 = (self.cursor2 + 1) % len(PLAYABLE)
-            if (self.t > 15 and p2.pressed_any(A)) or timeout:
-                self.chosen2 = PLAYABLE[self.cursor2]
-                self.chosen_t = self.t
+        if inp.pressed_any(LEFT):
+            self.cursor = (self.cursor - 1) % len(PLAYABLE)
+        elif inp.pressed_any(RIGHT):
+            self.cursor = (self.cursor + 1) % len(PLAYABLE)
+        if (self.t > 15 and inp.pressed_any(A)) or self.t >= SELECT_TICKS:
+            self.chosen = PLAYABLE[self.cursor]
+            self.chosen_t = self.t
         return None
 
     def snapshot(self):
-        done = self.chosen is not None and self.chosen2 is not None
-        left = max(0, (SELECT_TICKS - self.t + 59) // 60) if not done else 0
+        left = max(0, (SELECT_TICKS - self.t + 59) // 60) if self.chosen is None else 0
         return {"scene": self.name, "t": self.t, "cursor": self.cursor, "chosen": self.chosen,
-                "time": left, "vs": self.vs, "cursor2": self.cursor2, "chosen2": self.chosen2}
+                "time": left}
 
     def draw(self, img, d, s):
         f = self.app.fonts
         d.rectangle((0, 0, W, H), fill=(20, 24, 56))
-        _center(d, "SELECT YOUR FIGHTER" if not s.get("vs") else "1P (PI) vs 2P (PHONE)", 10, f["mid"],
-                (255, 220, 0))
+        _center(d, "SELECT YOUR FIGHTER", 10, f["mid"], (255, 220, 0))
         _center(d, "TIME %d" % s["time"], 30, f["small"], (255, 80, 80) if s["time"] <= 3 else WHITE, outline=False)
         for i, cid in enumerate(PLAYABLE):
             x0 = 30 + i * 116
@@ -191,10 +161,6 @@ class SelectScene(Scene):
             if sel and s["chosen"] and (s["t"] // 4) % 2:
                 col = WHITE
             d.rectangle((x0 - 4, 46, x0 + 68, 118), outline=col, width=3)  # 초상화 테두리
-            if s.get("vs") and i == s["cursor2"]:                          # 2P(폰) 커서는 파랑
-                c2 = (80, 170, 255) if not s["chosen2"] or (s["t"] // 4) % 2 else WHITE
-                d.rectangle((x0 - 8, 42, x0 + 72, 122), outline=c2, width=2)
-                d.text((x0 + 50, 104), "2P", font=f["small"], fill=c2)
             pic = self.app.sprites.portraits.get(cid) if self.app.sprites else None
             if pic is not None:
                 img.paste(pic, (x0, 50), pic)
@@ -224,7 +190,7 @@ class VersusScene(Scene):
     def snapshot(self):
         a = self.app
         return {"scene": self.name, "t": self.t, "p1": a.player, "p2": a.opponent()[0],
-                "stage": a.stage + 1, "stages": len(a.stages), "vs": a.mode == "vs"}
+                "stage": a.stage + 1, "stages": len(a.stages)}
 
     def draw(self, img, d, s):
         f = self.app.fonts
@@ -245,8 +211,7 @@ class VersusScene(Scene):
                 d.text((int(x) - 8 - tw, y + 22), name, font=f["mid"], fill=WHITE)
         if s["t"] > 30:
             _center(d, "VS", 98, f["big"], (255, 220, 0))
-        _center(d, "1P vs 2P" if s.get("vs") else "STAGE %d / %d" % (s["stage"], s["stages"]), 6,
-                f["small"], WHITE, outline=False)
+        _center(d, "STAGE %d / %d" % (s["stage"], s["stages"]), 6, f["small"], WHITE, outline=False)
         if s["p2"] == "deadline":
             info = deadline_info()
             if info["text"]:
@@ -282,14 +247,8 @@ class FightScene(Scene):
         super().tick(inp)
         g = self.game
         m = g.bout.match
-        if self.app.mode == "vs" and self.app.p2_input is not None:
-            i2 = self.app.p2_input                       # 폰 2P (사람)
-        else:
-            i2 = g.cpu(self.t, m.p2, m.p1)
-        g.step(inp, i2, self.t)
+        g.step(inp, g.cpu(self.t, m.p2, m.p1), self.t)
         if g.bout.over and g.bout.phase_t > 60:
-            if self.app.mode == "vs":
-                return VsResultScene(self.app, g.bout.winner)
             if g.bout.winner == 1:
                 return WinScene(self.app)
             return ContinueScene(self.app)
@@ -412,31 +371,6 @@ class ContinueScene(Scene):
         _center(d, "A : CONTINUE", 140, f["small"], (180, 180, 200), outline=False)
 
 
-class VsResultScene(Scene):
-    """사람 대 사람 대전 결과 -> 다시 캐릭터 선택."""
-    name = "vsresult"
-
-    def __init__(self, app, winner):
-        super().__init__(app)
-        self.winner = winner
-
-    def tick(self, inp):
-        super().tick(inp)
-        if self.t >= 180:
-            return SelectScene(self.app) if self.app.phone_connected() else TitleScene(self.app)
-        return None
-
-    def snapshot(self):
-        return {"scene": self.name, "t": self.t, "winner": self.winner}
-
-    def draw(self, img, d, s):
-        f = self.app.fonts
-        d.rectangle((0, 0, W, H), fill=(16, 14, 40))
-        text = {1: "1P WINS!", 2: "2P WINS!"}.get(s["winner"], "DRAW GAME")
-        _center(d, text, 90, f["big"], (255, 220, 0) if s["winner"] == 1 else (80, 170, 255))
-        _center(d, "NEXT : CHARACTER SELECT", 140, f["small"], (180, 180, 200), outline=False)
-
-
 class GameOverScene(Scene):
     name = "gameover"
 
@@ -507,11 +441,6 @@ class Arcade:
         self.stages = stages_for(self.player)
         self.stage = 0
         self.tries = 0
-        self.mode = "arcade"               # arcade / vs (폰 2P)
-        self.remote = None                 # 폰 컨트롤러 (RemoteServer)
-        self.remote_reader = None
-        self.p2_input = None
-        self.phone_url = None
         self.scene = TitleScene(self)
         self.history = ["title"]           # 지나간 장면 (테스트·디버그)
 
@@ -521,27 +450,10 @@ class Arcade:
         self.stage = 0
         self.tries = 0
 
-    def attach_phone(self, server):
-        from .input import InputReader
-        from .remote import RemoteBackend
-        self.remote = server
-        self.remote_reader = InputReader(RemoteBackend(server.pad))
-        self.phone_url = server.url()
-
-    def phone_connected(self):
-        return self.remote is not None and self.remote.pad.connected > 0
-
-    def start_vs(self, p1, p2):
-        self.player = p1
-        self.stages = [(p2, 1)]          # 레벨은 쓰지 않음 (2P 는 사람)
-        self.stage = 0
-        self.tries = 0
-
     def opponent(self):
         return self.stages[self.stage]
 
     def tick(self, inp):
-        self.p2_input = self.remote_reader.poll() if self.remote_reader is not None else None
         nxt = self.scene.tick(inp)
         if nxt is not None:
             self.scene = nxt
@@ -560,16 +472,8 @@ class Arcade:
 class ArcadeRunner:
     """본넷에서 아케이드 모드 실행 : 고정 틱 루프 + 부분 갱신 + FPS 표시."""
 
-    def __init__(self, show_fps=True, show_boxes=False, reader=None, display=None, phone_port=8000):
+    def __init__(self, show_fps=True, show_boxes=False, reader=None, display=None):
         self.arcade = Arcade(show_boxes=show_boxes)
-        self.server = None
-        if phone_port:
-            try:                                   # 폰 2P 컨트롤러 웹 서버 (실패해도 게임은 진행)
-                from .remote import RemoteServer
-                self.server = RemoteServer(phone_port).start()
-                self.arcade.attach_phone(self.server)
-            except OSError as e:
-                print("폰 컨트롤러 서버를 열지 못함 :", e)
         self.reader = reader
         self.display = display
         from .input import HoldDetector
@@ -617,5 +521,3 @@ class ArcadeRunner:
                 self.reader.close()
             if own_d:
                 self.display.close()
-            if self.server is not None:
-                self.server.stop()
